@@ -23,6 +23,8 @@ La tablet objetivo es una de 10 pulgadas, 800x1280, 4 GB de RAM y Android 15. El
 
 - [Concept brief](concepts_brief.md) — alcance, riesgos y decisiones revisadas por 7 lentes.
 - [Concept anchor](concept_anchor.md) — resumen inicial del concepto y sus restricciones.
+- [Design document](docs/designs/openbook.md) — diseño técnico propuesto, con arquitectura, alternativas y plan de implementación.
+- [Design sitemap](docs/designs/SITEMAP.md) — índice de documentos de diseño.
 
 ## Hardware objetivo
 
@@ -32,12 +34,12 @@ La tablet objetivo es una de 10 pulgadas, 800x1280, 4 GB de RAM y Android 15. El
 ## Decisiones abiertas
 
 - Viabilidad del rechazo de palma: se mide con el lápiz real antes de fijar el algoritmo.
-- Formato en disco, minSdk, licencia, fuente y DPI de exportación.
-- Límite de capas y recortes de alcance para la v1.
+- Límite de capas: cinco con fallback a tres según el spike de rendimiento.
+- Recortes de alcance si la Fase 0 o la Fase 2 no cumplen los presupuestos.
 
 ## Licencia
 
-Por definir antes de publicar código. El repositorio es público para revisión del diseño.
+OpenBook se distribuye bajo GNU AGPL-3.0 por el uso de MuPDF. Ver [LICENSE](LICENSE).
 
 ## English summary
 

@@ -49,7 +49,7 @@ The author wants a Samsung Notes-style handwriting app for a low-end 10-inch And
   - Import a whole PDF or selected pages as page backgrounds in a notebook.
   - The original PDF is never modified. The app keeps a private copy; annotations are stored separately and remain editable when the notebook is reopened.
   - Crop any region of a PDF page and place it as an image object anywhere on a page.
-  - Rendering via Android's built-in PdfRenderer is assumed; PDF text extraction and search are out of scope.
+  - Rendering uses MuPDF `fitz` 1.28.5 under AGPL-3.0 (this superseded the earlier PdfRenderer assumption during design); PDF text extraction and search are out of scope.
 - Export/share: PNG image of a page is the default because it is the cheapest conversion. A PDF assembled from rendered page images is optional.
 
 ## Performance targets

@@ -2,7 +2,7 @@
 
 * **Author:** Máximo Gomez Pessoa
 * **Date:** 2026-12-08
-* **Status:** Concept reviewed by 7 Goldfish lenses. Scope and navigation confirmed by the author. Palm measurement and storage/format decisions are pending before `egm-draft`.
+* **Status:** Concept reviewed by 7 Goldfish lenses. Scope and navigation confirmed. Design proposed in `docs/designs/openbook.md`; MuPDF + AGPL-3.0, Compose + View and SQLite WAL adopted. Palm measurement remains the Phase 0 gate.
 * **Reviews:** 7/7 completed — architecture, local diagnostics, YAGNI, UX, implementation readiness, maintainability, inventive contradictions.
 
 ## Overview (Resumen)
@@ -274,11 +274,14 @@ The YAGNI lens would cut five layers, text boxes, lasso rotation, hold-to-snap, 
 3. **Navigation.** Approved: two-finger pan/zoom, one small contact draws, large contacts are inert, an optional hand tool exists, and mid-stroke contacts are ignored.
 4. **Page append.** Approved: sentinel model, promotion on ink or deliberate scroll, one page per gesture, visible add-page control and undoable promotion.
 
-### Remaining choices before `egm-draft`
+### Design decisions adopted during drafting
 
-5. **Storage and format.** Choose SQLite WAL or an append-only journal, the content-addressed asset store, the backup archive layout, minSdk, license, bundled font and export DPI.
-6. **Undo.** Confirm 50 in-memory steps and no undo across app restarts.
-7. **Performance budgets.** Confirm the targets in section 3 and the Phase 0 spike protocol.
+5. **UI and render.** Compose for screens and a custom `PageCanvasView` for the canvas, input and virtualization.
+6. **Storage.** SQLite WAL with content-addressed SHA-256 assets, `.openbook` backup archive, minSdk 26 and target 35; package `io.github.maxigp0.openbook`.
+7. **PDF.** MuPDF `fitz` 1.28.5 from the Ghostscript repository; the project license is AGPL-3.0, with no proprietary dependencies.
+8. **Undo and typography.** 50 in-memory undo steps, no persistence across restarts; Noto Sans bundled under OFL; PNG export at 200 DPI.
+9. **Structure.** One Gradle `app` module with strict package boundaries; the split can happen later if the build grows.
+10. **Performance.** The budgets in section 3 stand; Phase 0 measures them before the full UI.
 
 ### Staging
 
