@@ -2,7 +2,7 @@
 
 * **Author:** Máximo Gomez Pessoa
 * **Date:** 2026-12-08
-* **Status:** Concept reviewed by 7 Goldfish lenses. Scope decisions are pending before `egm-draft`.
+* **Status:** Concept reviewed by 7 Goldfish lenses. Scope and navigation confirmed by the author. Palm measurement and storage/format decisions are pending before `egm-draft`.
 * **Reviews:** 7/7 completed — architecture, local diagnostics, YAGNI, UX, implementation readiness, maintainability, inventive contradictions.
 
 ## Overview (Resumen)
@@ -206,7 +206,7 @@ The author requested all of the following. The review does not remove them silen
 | PNG export | Keep, default | Raster output; not a backup |
 | PDF export | Keep, optional | Assembled from rendered page images; one-way |
 
-The YAGNI lens would cut five layers, text boxes, lasso rotation, hold-to-snap, PDF crop and gallery images. The brief keeps them because they were explicitly requested, but the order above is also the recommended cut order if the Phase 0 spikes or the implementation exposes a real limit. The author decides whether to pay the cost or narrow the scope.
+The YAGNI lens would cut five layers, text boxes, lasso rotation, hold-to-snap, PDF crop and gallery images. The author confirmed keeping all requested features for v1. The order above is the recommended cut order only if Phase 0 or Phase 2 exposes a real limit; removal is gradual, feature by feature, with the brief updated each time.
 
 ## Goals vs. Non-Goals (Objetivos y no objetivos)
 
@@ -267,12 +267,15 @@ The YAGNI lens would cut five layers, text boxes, lasso rotation, hold-to-snap, 
 
 ## Key Decisions & Staging for Next Steps (Decisiones clave y siguientes pasos)
 
-### Decisions to confirm before `egm-draft`
+### Confirmed by the author
 
-1. **Palm gate.** Wait for the pen, run the touch-probe measurement, and decide whether software-only palm rejection is viable. If the size distributions overlap, declare the glove or another device as the fallback. This decision gates the input UX, not the document model.
-2. **Scope.** Confirm five layers with a three-layer fallback, minimal text boxes, lasso rotation in v1 or v1.1, PDF crop in v1, and hold-to-snap behavior. The cut order is in section 8.
-3. **Navigation.** Confirm two-finger pan/zoom, one small contact draws, large contacts are inert, an optional hand tool exists, and mid-stroke contacts are ignored.
-4. **Page append.** Confirm the sentinel model, promotion on ink or deliberate scroll, one page per gesture, visible add-page control and undoable promotion.
+1. **Palm gate.** Accepted. The rejection feature must remain visible and reversible with an on/off toggle. The Phase 0 measurement decides whether software-only rejection is viable; if the size distributions overlap, the glove or another device is the fallback. This gates the input UX, not the document model.
+2. **Scope.** Keep all requested features for v1. Apply the cut order in section 8 only if Phase 0 or Phase 2 performance evidence requires it. Removal is gradual, feature by feature, with the brief updated each time.
+3. **Navigation.** Approved: two-finger pan/zoom, one small contact draws, large contacts are inert, an optional hand tool exists, and mid-stroke contacts are ignored.
+4. **Page append.** Approved: sentinel model, promotion on ink or deliberate scroll, one page per gesture, visible add-page control and undoable promotion.
+
+### Remaining choices before `egm-draft`
+
 5. **Storage and format.** Choose SQLite WAL or an append-only journal, the content-addressed asset store, the backup archive layout, minSdk, license, bundled font and export DPI.
 6. **Undo.** Confirm 50 in-memory steps and no undo across app restarts.
 7. **Performance budgets.** Confirm the targets in section 3 and the Phase 0 spike protocol.
