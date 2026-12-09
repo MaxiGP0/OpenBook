@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.mupdf.fitz)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
