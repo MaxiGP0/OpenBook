@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -17,10 +19,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import io.github.maxigp0.openbook.export.ShareFileProvider
+import io.github.maxigp0.openbook.ui.editor.ShareLauncher
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiagnosticsScreen(state: DiagnosticsUiState, onBack: () -> Unit) {
+fun DiagnosticsScreen(
+    state: DiagnosticsUiState,
+    onBack: () -> Unit,
+    onExportBundle: () -> Unit,
+    onDismissBundle: () -> Unit
+) {
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -81,6 +93,33 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, onBack: () -> Unit) {
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
             }
+            Button(onClick = onExportBundle, enabled = !state.bundleBusy) {
+                Text(if (state.bundleBusy) "Generando bundle…" else "Exportar support bundle")
+            }
         }
+    }
+    state.bundlePath?.let { path ->
+        AlertDialog(
+            onDismissRequest = onDismissBundle,
+            title = { Text("Bundle de diagnóstico") },
+            text = { Text(path) },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val uri = ShareFileProvider.uri(context, java.io.File(path))
+                        context.startActivity(
+                            Intent.createChooser(
+                                ShareLauncher.shareIntent(uri, "application/zip"),
+                                "Compartir diagnóstico"
+                            )
+                        )
+                    }
+                    onDismissBundle()
+                }) { Text("Compartir") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissBundle) { Text("Cerrar") }
+            }
+        )
     }
 }

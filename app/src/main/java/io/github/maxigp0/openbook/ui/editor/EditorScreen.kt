@@ -3,13 +3,16 @@ package io.github.maxigp0.openbook.ui.editor
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.maxigp0.openbook.domain.model.Tool
+import io.github.maxigp0.openbook.export.ShareFileProvider
 import io.github.maxigp0.openbook.render.PageCanvasView
 import io.github.maxigp0.openbook.render.input.RootInputGate
 
@@ -60,6 +64,9 @@ fun EditorScreen(
                 onRedo = viewModel::redo,
                 onTool = { tool: Tool -> controller.setTool(tool) },
                 onText = { textDialog = true },
+                onExport = { png ->
+                    if (png) viewModel.exportPagePng() else viewModel.exportNotebookPdf()
+                },
                 onLayer = controller::setActiveLayer
             )
         }
@@ -100,6 +107,33 @@ fun EditorScreen(
                         state.activePage?.id?.let { viewModel.addText(it, text) }
                     },
                     onDismiss = { textDialog = false }
+                )
+            }
+            if (state.exporting) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+            state.exportPath?.let { path ->
+                AlertDialog(
+                    onDismissRequest = viewModel::clearExport,
+                    title = { Text("Exportación lista") },
+                    text = { Text(state.exportMessage ?: "Archivo generado") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            runCatching {
+                                val uri = ShareFileProvider.uri(context, java.io.File(path))
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        ShareLauncher.shareIntent(uri, state.exportMime),
+                                        "Compartir exportación"
+                                    )
+                                )
+                            }
+                            viewModel.clearExport()
+                        }) { Text("Compartir") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = viewModel::clearExport) { Text("Cerrar") }
+                    }
                 )
             }
         }

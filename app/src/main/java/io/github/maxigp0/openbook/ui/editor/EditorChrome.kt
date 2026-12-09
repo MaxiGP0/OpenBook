@@ -36,9 +36,11 @@ fun EditorChrome(
     onRedo: () -> Unit,
     onTool: (Tool) -> Unit,
     onText: () -> Unit,
+    onExport: (Boolean) -> Unit,
     onLayer: (io.github.maxigp0.openbook.domain.model.LayerId) -> Unit
 ) {
     var layersOpen by remember { mutableStateOf(false) }
+    var exportOpen by remember { mutableStateOf(false) }
     Column {
         TopAppBar(
             title = {
@@ -56,6 +58,19 @@ fun EditorChrome(
             actions = {
                 TextButton(onClick = onUndo, enabled = state.canUndo) { Text("Deshacer") }
                 TextButton(onClick = onRedo, enabled = state.canRedo) { Text("Rehacer") }
+                androidx.compose.foundation.layout.Box {
+                    TextButton(onClick = { exportOpen = true }) { Text("Exportar") }
+                    DropdownMenu(expanded = exportOpen, onDismissRequest = { exportOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Página a PNG") },
+                            onClick = { exportOpen = false; onExport(true) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Cuaderno a PDF") },
+                            onClick = { exportOpen = false; onExport(false) }
+                        )
+                    }
+                }
                 TextButton(onClick = onPageManager) { Text("Páginas") }
                 androidx.compose.foundation.layout.Box {
                     TextButton(onClick = { layersOpen = true }) {

@@ -50,6 +50,10 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val cacheEpoch: Int = 0,
+    val exporting: Boolean = false,
+    val exportPath: String? = null,
+    val exportMime: String = "",
+    val exportMessage: String? = null,
     val error: String? = null
 ) {
     val activePage: Page? get() = pages.getOrNull(activePageIndex)
@@ -198,6 +202,7 @@ class EditorViewModel(private val container: AppContainer) {
                 mutableState.update {
                     it.copy(canUndo = container.commandExecutor.canUndo, canRedo = container.commandExecutor.canRedo)
                 }
+                container.counters.strokesConfirmed.incrementAndGet()
             }
         }
         return element
@@ -393,6 +398,64 @@ class EditorViewModel(private val container: AppContainer) {
 
     fun clearError() {
         mutableState.update { it.copy(error = null) }
+    }
+
+    fun exportPagePng() {
+        val page = mutableState.value.activePage ?: return
+        scope.launch(container.dispatchers.io) {
+            mutableState.update { it.copy(exporting = true, exportMessage = "Exportando PNG…") }
+            val result = container.exportService.exportPagePng(page.id)
+            result.onSuccess { artifact ->
+                container.counters.exports.incrementAndGet()
+                mutableState.update {
+                    it.copy(
+                        exporting = false,
+                        exportPath = artifact.path,
+                        exportMime = artifact.mime,
+                        exportMessage = "PNG listo para compartir"
+                    )
+                }
+            }.onFailure { throwable ->
+                mutableState.update {
+                    it.copy(
+                        exporting = false,
+                        exportMessage = null,
+                        error = throwable.message ?: "No se pudo exportar el PNG"
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportNotebookPdf() {
+        val notebook = mutableState.value.notebook ?: return
+        scope.launch(container.dispatchers.io) {
+            mutableState.update { it.copy(exporting = true, exportMessage = "Exportando PDF…") }
+            val result = container.exportService.exportNotebookPdf(notebook.id)
+            result.onSuccess { artifact ->
+                container.counters.exports.incrementAndGet()
+                mutableState.update {
+                    it.copy(
+                        exporting = false,
+                        exportPath = artifact.path,
+                        exportMime = artifact.mime,
+                        exportMessage = "PDF listo para compartir"
+                    )
+                }
+            }.onFailure { throwable ->
+                mutableState.update {
+                    it.copy(
+                        exporting = false,
+                        exportMessage = null,
+                        error = throwable.message ?: "No se pudo exportar el PDF"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearExport() {
+        mutableState.update { it.copy(exportPath = null, exportMime = "", exportMessage = null) }
     }
 
     fun close() = scope.cancel()

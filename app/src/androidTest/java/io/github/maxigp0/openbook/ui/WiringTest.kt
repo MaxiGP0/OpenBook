@@ -96,8 +96,9 @@ class WiringTest {
         awaitStep("page manager loaded") { !editor.state.value.loading && editor.state.value.pages.size == 1 }
         editor.addPage()
         awaitStep("page added") { editor.state.value.pages.size == 2 }
+        val movedPage = editor.state.value.pages.last().id
         editor.movePage(1, -1)
-        awaitStep("page moved") { editor.state.value.pages.size == 2 }
+        awaitStep("page moved") { editor.state.value.pages.first().id == movedPage }
         editor.deletePage(1)
         awaitStep("page deleted") { editor.state.value.pages.size == 1 }
         editor.close()

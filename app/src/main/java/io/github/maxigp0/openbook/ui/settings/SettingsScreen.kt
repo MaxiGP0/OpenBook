@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import io.github.maxigp0.openbook.data.settings.AppLanguage
 import io.github.maxigp0.openbook.data.settings.ThemeMode
 import io.github.maxigp0.openbook.ui.components.SectionHeader
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import io.github.maxigp0.openbook.export.ShareFileProvider
+import io.github.maxigp0.openbook.ui.editor.ShareLauncher
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,8 +48,15 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     onRecovery: () -> Unit,
     onBackup: () -> Unit,
+    onRestore: (Uri) -> Unit,
+    onConfirmRestore: () -> Unit,
+    onCancelRestore: () -> Unit,
     onResetCalibration: () -> Unit
 ) {
+    val context = LocalContext.current
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(onRestore) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -138,7 +153,27 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(onClick = onBackup) { Text("Crear backup") }
+                OutlinedButton(
+                    onClick = { restoreLauncher.launch(arrayOf("*/*")) },
+                    enabled = !state.restoring
+                ) { Text("Restaurar") }
                 OutlinedButton(onClick = onRecovery) { Text("Recuperación") }
+            }
+            state.backupPath?.let { path ->
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            val uri = ShareFileProvider.uri(context, java.io.File(path))
+                            context.startActivity(
+                                Intent.createChooser(
+                                    ShareLauncher.shareIntent(uri, "application/zip"),
+                                    "Compartir backup"
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) { Text("Compartir backup") }
             }
             SectionHeader("Sistema")
             Row(
@@ -167,6 +202,33 @@ fun SettingsScreen(
             }
             Column(modifier = Modifier.padding(16.dp)) {}
         }
+    }
+
+    state.pendingRestore?.let { preparation ->
+        val manifest = preparation.verification.manifest
+        AlertDialog(
+            onDismissRequest = onCancelRestore,
+            title = { Text("Restaurar backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("El backup fue verificado; todavía no se escribió nada.")
+                    Text("Cuadernos: ${manifest?.counts?.notebooks ?: 0}")
+                    Text("Páginas: ${manifest?.counts?.pages ?: 0}")
+                    Text("Elementos: ${manifest?.counts?.elements ?: 0}")
+                    Text("Assets: ${manifest?.counts?.assets ?: 0}")
+                    Text("Esquema: ${manifest?.schemaVersion ?: 0}")
+                    Text("Entradas: ${preparation.verification.entries.size}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmRestore, enabled = !state.restoring) {
+                    Text("Restaurar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelRestore) { Text("Cancelar") }
+            }
+        )
     }
 }
 

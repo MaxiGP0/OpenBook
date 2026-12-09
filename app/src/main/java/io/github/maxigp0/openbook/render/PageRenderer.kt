@@ -97,12 +97,26 @@ class PageRenderer(
         val bitmap = cache.flat!!
         bitmap.eraseColor(Color.TRANSPARENT)
         val canvas = Canvas(bitmap)
+        drawFlatInto(canvas, data, width, height, scalePercent)
+        return cache
+    }
+
+    /**
+     * Draws a full page directly into a caller-owned canvas. Export uses this
+     * with a transient bitmap so it never touches the on-screen page cache.
+     */
+    fun drawFlatInto(
+        canvas: Canvas,
+        data: PageRenderData,
+        width: Int,
+        height: Int,
+        scalePercent: Int
+    ) {
         underlay.drawBackground(canvas, data, width, height, scalePercent)
         drawLayers(
             canvas, data, groupElements(data), Int.MIN_VALUE, Int.MAX_VALUE, width, height,
             HighlighterMode.PRECOMPOSE
         )
-        return cache
     }
 
     fun drawCache(canvas: Canvas, cache: PageRenderCache, dest: RectF) {

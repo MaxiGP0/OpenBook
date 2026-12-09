@@ -1,6 +1,8 @@
 package io.github.maxigp0.openbook
 
 import android.content.Context
+import io.github.maxigp0.openbook.app.service.BackupService
+import io.github.maxigp0.openbook.app.service.ExportService
 import io.github.maxigp0.openbook.app.service.PdfImportService
 import io.github.maxigp0.openbook.data.asset.AssetStore
 import io.github.maxigp0.openbook.data.backup.BackupManager
@@ -18,6 +20,9 @@ import io.github.maxigp0.openbook.data.db.WriteBarrier
 import io.github.maxigp0.openbook.data.settings.CalibrationRepository
 import io.github.maxigp0.openbook.data.settings.SettingsRepository
 import io.github.maxigp0.openbook.diag.CrashMarker
+import io.github.maxigp0.openbook.diag.Counters
+import io.github.maxigp0.openbook.diag.DiagnosticsLog
+import io.github.maxigp0.openbook.diag.SupportBundle
 import io.github.maxigp0.openbook.domain.command.SaveState
 import io.github.maxigp0.openbook.domain.service.CalibrationService
 import io.github.maxigp0.openbook.domain.service.NotebookService
@@ -71,6 +76,17 @@ class AppContainer(
     val crashMarker: CrashMarker by lazy {
         CrashMarker(MetaDao(database.writableDatabase), SystemClockPort)
     }
+    val diagnosticsLog = DiagnosticsLog(context.applicationContext)
+    val counters = Counters()
+    val supportBundle = SupportBundle(
+        context = context.applicationContext,
+        database = database,
+        counters = counters,
+        log = diagnosticsLog,
+        calibration = calibrationRepository
+    )
+    val exportService = ExportService(context.applicationContext, database)
+    val backupService = BackupService(context.applicationContext, backupManager)
     val pdfImportService = PdfImportService(assetStore)
 
     private val mutableRecoveryInfo = MutableStateFlow<RecoveryInfo?>(null)
@@ -81,6 +97,7 @@ class AppContainer(
     fun start() {
         scope.launch(dispatchers.io) {
             val state = crashMarker.markStart()
+            diagnosticsLog.append("app", "start session=${state.sessionId} unclean=${state.unclean}")
             val info = recoveryService.inspect().copy(unclean = state.unclean)
             mutableRecoveryInfo.value = info
             mutableStartupReady.value = true

@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.settings
 
 import io.github.maxigp0.openbook.AppContainer
+import io.github.maxigp0.openbook.app.service.RestorePreparation
 import io.github.maxigp0.openbook.data.settings.AppLanguage
 import io.github.maxigp0.openbook.data.settings.AppSettings
 import io.github.maxigp0.openbook.data.settings.ThemeMode
@@ -13,13 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.net.Uri
 
 data class SettingsUiState(
     val loading: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val calibration: CalibrationRecord? = null,
     val message: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val pendingRestore: RestorePreparation? = null,
+    val restoring: Boolean = false,
+    val backupPath: String? = null
 )
 
 class SettingsViewModel(private val container: AppContainer) {
@@ -66,13 +71,63 @@ class SettingsViewModel(private val container: AppContainer) {
     fun backup() {
         scope.launch(container.dispatchers.io) {
             mutableState.update { it.copy(message = "Creando backup…", error = null) }
-            val result = container.backupManager.backup()
+            val result = container.backupService.backup()
             result.onSuccess { artifact ->
-                mutableState.update { it.copy(message = "Backup: ${artifact.path} (${artifact.byteSize} B)") }
+                container.counters.backups.incrementAndGet()
+                mutableState.update {
+                    it.copy(
+                        message = "Backup: ${artifact.path} (${artifact.byteSize} B)",
+                        backupPath = artifact.path
+                    )
+                }
             }.onFailure { throwable ->
                 mutableState.update { it.copy(message = null, error = throwable.message) }
             }
         }
+    }
+
+    fun prepareRestore(uri: Uri) {
+        scope.launch(container.dispatchers.io) {
+            mutableState.update { it.copy(restoring = true, error = null, message = "Verificando backup…") }
+            val result = container.backupService.prepareRestore(uri)
+            result.onSuccess { preparation ->
+                mutableState.update {
+                    it.copy(restoring = false, pendingRestore = preparation, message = null)
+                }
+            }.onFailure { throwable ->
+                mutableState.update {
+                    it.copy(restoring = false, message = null, error = throwable.message)
+                }
+            }
+        }
+    }
+
+    fun confirmRestore() {
+        val preparation = mutableState.value.pendingRestore ?: return
+        scope.launch(container.dispatchers.io) {
+            mutableState.update { it.copy(restoring = true, message = "Restaurando…", error = null) }
+            val result = container.backupService.restore(preparation)
+            result.onSuccess { restore ->
+                container.counters.restores.incrementAndGet()
+                mutableState.update {
+                    it.copy(
+                        restoring = false,
+                        pendingRestore = null,
+                        message = if (restore.success) "Restauración completada" else restore.message
+                    )
+                }
+                refresh()
+            }.onFailure { throwable ->
+                mutableState.update {
+                    it.copy(restoring = false, pendingRestore = null, error = throwable.message)
+                }
+            }
+        }
+    }
+
+    fun cancelRestore() {
+        mutableState.value.pendingRestore?.let { container.backupService.discard(it) }
+        mutableState.update { it.copy(pendingRestore = null) }
     }
 
     fun resetCalibration() {

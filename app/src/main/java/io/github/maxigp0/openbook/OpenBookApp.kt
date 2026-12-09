@@ -73,6 +73,7 @@ fun OpenBookApp(container: AppContainer) {
     }
     LaunchedEffect(route) {
         when (route) {
+            AppRoute.Library -> libraryViewModel.refresh()
             AppRoute.Settings -> settingsViewModel.refresh()
             AppRoute.Calibration -> settingsViewModel.refresh()
             AppRoute.Diagnostics -> Unit
@@ -192,6 +193,9 @@ fun OpenBookApp(container: AppContainer) {
                     onAbout = { route = AppRoute.About },
                     onRecovery = { route = AppRoute.Recovery },
                     onBackup = settingsViewModel::backup,
+                    onRestore = settingsViewModel::prepareRestore,
+                    onConfirmRestore = settingsViewModel::confirmRestore,
+                    onCancelRestore = settingsViewModel::cancelRestore,
                     onResetCalibration = settingsViewModel::resetCalibration
                 )
 
@@ -207,7 +211,9 @@ fun OpenBookApp(container: AppContainer) {
                     LaunchedEffect(Unit) { diagnostics.refresh() }
                     DiagnosticsScreen(
                         state = diagnosticsState,
-                        onBack = { route = AppRoute.Settings }
+                        onBack = { route = AppRoute.Settings },
+                        onExportBundle = diagnostics::exportBundle,
+                        onDismissBundle = diagnostics::clearBundle
                     )
                 }
 

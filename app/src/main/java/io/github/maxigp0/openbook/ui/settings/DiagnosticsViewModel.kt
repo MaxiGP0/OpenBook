@@ -30,6 +30,8 @@ data class DiagnosticsUiState(
     val unclean: Boolean = false,
     val acceptThreshold: Float? = null,
     val rejectThreshold: Float? = null,
+    val bundleBusy: Boolean = false,
+    val bundlePath: String? = null,
     val error: String? = null
 )
 
@@ -78,4 +80,24 @@ class DiagnosticsViewModel(private val container: AppContainer) {
     }
 
     fun close() = scope.cancel()
+
+    fun exportBundle() {
+        scope.launch(container.dispatchers.io) {
+            mutableState.update { it.copy(bundleBusy = true, error = null) }
+            val result = container.supportBundle.create()
+            result.onSuccess { file ->
+                mutableState.update {
+                    it.copy(bundleBusy = false, bundlePath = file.path)
+                }
+            }.onFailure { throwable ->
+                mutableState.update {
+                    it.copy(bundleBusy = false, error = throwable.message)
+                }
+            }
+        }
+    }
+
+    fun clearBundle() {
+        mutableState.update { it.copy(bundlePath = null) }
+    }
 }
