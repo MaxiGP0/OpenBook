@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.settings
 
 import io.github.maxigp0.openbook.AppContainer
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.data.db.RecoveryInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +43,7 @@ class RecoveryViewModel(private val container: AppContainer) {
             result.onSuccess { count ->
                 container.crashMarker.markCleanExit()
                 mutableState.update {
-                    it.copy(busy = false, message = "$count trazos recuperados", info = null)
+                    it.copy(busy = false, message = container.context.getString(R.string.recovery_promoted, count), info = null)
                 }
                 refresh()
             }.onFailure { throwable ->
@@ -58,7 +59,7 @@ class RecoveryViewModel(private val container: AppContainer) {
             result.onSuccess { count ->
                 container.crashMarker.markCleanExit()
                 mutableState.update {
-                    it.copy(busy = false, message = "$count borradores descartados", info = null)
+                    it.copy(busy = false, message = container.context.getString(R.string.recovery_discarded, count), info = null)
                 }
                 refresh()
             }.onFailure { throwable ->

@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.PageId
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,9 +36,9 @@ fun PageManagerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Páginas · ${state.notebook?.title ?: ""}") },
+                title = { Text(stringResource(R.string.page_manager_title, state.notebook?.title ?: "")) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } },
-                actions = { TextButton(onClick = onAddPage) { Text("+ Añadir") } }
+                actions = { TextButton(onClick = onAddPage) { Text(stringResource(R.string.page_manager_add)) } }
             )
         }
     ) { padding ->
@@ -56,17 +58,17 @@ fun PageManagerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Página ${index + 1}",
+                            text = stringResource(R.string.page_manager_page, index + 1),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { onSelectPage(page.id) }) { Text("Abrir") }
+                        TextButton(onClick = { onSelectPage(page.id) }) { Text(stringResource(R.string.action_open)) }
                         TextButton(onClick = { onMovePage(index, -1) }, enabled = index > 0) { Text("↑") }
                         TextButton(
                             onClick = { onMovePage(index, 1) },
                             enabled = index < state.pages.lastIndex
                         ) { Text("↓") }
-                        TextButton(onClick = { onDeletePage(index) }) { Text("Eliminar") }
+                        TextButton(onClick = { onDeletePage(index) }) { Text(stringResource(R.string.page_manager_delete)) }
                     }
                 }
             }

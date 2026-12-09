@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.data.settings.AppLanguage
 import io.github.maxigp0.openbook.data.settings.ThemeMode
 import io.github.maxigp0.openbook.ui.components.SectionHeader
@@ -60,7 +62,7 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ajustes") },
+                title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } }
             )
         }
@@ -71,8 +73,8 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-            SectionHeader("Mano y tema")
-            SettingRow("Mano izquierda") {
+            SectionHeader(stringResource(R.string.settings_hand_theme))
+            SettingRow(stringResource(R.string.settings_left_hand)) {
                 Switch(
                     checked = state.settings.handednessLeft,
                     onCheckedChange = onHandedness
@@ -91,16 +93,16 @@ fun SettingsScreen(
                         label = {
                             Text(
                                 when (mode) {
-                                    ThemeMode.SYSTEM -> "Sistema"
-                                    ThemeMode.LIGHT -> "Claro"
-                                    ThemeMode.DARK -> "Oscuro"
+                                    ThemeMode.SYSTEM -> stringResource(R.string.settings_system)
+                                    ThemeMode.LIGHT -> stringResource(R.string.settings_light)
+                                    ThemeMode.DARK -> stringResource(R.string.settings_dark)
                                 }
                             )
                         }
                     )
                 }
             }
-            SectionHeader("Idioma")
+            SectionHeader(stringResource(R.string.settings_language))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -114,16 +116,16 @@ fun SettingsScreen(
                         label = {
                             Text(
                                 when (language) {
-                                    AppLanguage.SYSTEM -> "Sistema"
-                                    AppLanguage.SPANISH -> "Español"
-                                    AppLanguage.ENGLISH -> "English"
+                                    AppLanguage.SYSTEM -> stringResource(R.string.settings_system)
+                                    AppLanguage.SPANISH -> stringResource(R.string.settings_spanish)
+                                    AppLanguage.ENGLISH -> stringResource(R.string.settings_english)
                                 }
                             )
                         }
                     )
                 }
             }
-            SectionHeader("Palma")
+            SectionHeader(stringResource(R.string.settings_palm))
             Card(modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)) {
@@ -131,33 +133,36 @@ fun SettingsScreen(
                     val calibration = state.calibration
                     Text(
                         if (calibration == null) {
-                            "Sin calibración guardada; se usan los umbrales por defecto."
+                            stringResource(R.string.settings_no_calibration)
                         } else {
-                            "Aceptar ≤ ${"%.3f".format(calibration.acceptThreshold)} · " +
-                                "Rechazar ≥ ${"%.3f".format(calibration.rejectThreshold)} · " +
-                                "gap ${"%.3f".format(calibration.gap)}"
+                            stringResource(
+                                R.string.settings_calibration_summary,
+                                calibration.acceptThreshold,
+                                calibration.rejectThreshold,
+                                calibration.gap
+                            )
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onCalibration) { Text("Calibrar") }
-                        OutlinedButton(onClick = onResetCalibration) { Text("Borrar calibración") }
+                        Button(onClick = onCalibration) { Text(stringResource(R.string.action_calibrate)) }
+                        OutlinedButton(onClick = onResetCalibration) { Text(stringResource(R.string.action_reset_calibration)) }
                     }
                 }
             }
-            SectionHeader("Datos")
+            SectionHeader(stringResource(R.string.settings_data))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = onBackup) { Text("Crear backup") }
+                Button(onClick = onBackup) { Text(stringResource(R.string.action_create_backup)) }
                 OutlinedButton(
                     onClick = { restoreLauncher.launch(arrayOf("*/*")) },
                     enabled = !state.restoring
-                ) { Text("Restaurar") }
-                OutlinedButton(onClick = onRecovery) { Text("Recuperación") }
+                ) { Text(stringResource(R.string.action_restore)) }
+                OutlinedButton(onClick = onRecovery) { Text(stringResource(R.string.action_recovery)) }
             }
             state.backupPath?.let { path ->
                 OutlinedButton(
@@ -167,23 +172,23 @@ fun SettingsScreen(
                             context.startActivity(
                                 Intent.createChooser(
                                     ShareLauncher.shareIntent(uri, "application/zip"),
-                                    "Compartir backup"
+                                    context.getString(R.string.settings_share_backup_title)
                                 )
                             )
                         }
                     },
                     modifier = Modifier.padding(horizontal = 16.dp)
-                ) { Text("Compartir backup") }
+                ) { Text(stringResource(R.string.action_share_backup)) }
             }
-            SectionHeader("Sistema")
+            SectionHeader(stringResource(R.string.settings_system_section))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = onDiagnostics) { Text("Diagnóstico") }
-                OutlinedButton(onClick = onAbout) { Text("Acerca de") }
+                OutlinedButton(onClick = onDiagnostics) { Text(stringResource(R.string.action_diagnostics)) }
+                OutlinedButton(onClick = onAbout) { Text(stringResource(R.string.action_about)) }
             }
             state.message?.let {
                 Text(
@@ -208,25 +213,25 @@ fun SettingsScreen(
         val manifest = preparation.verification.manifest
         AlertDialog(
             onDismissRequest = onCancelRestore,
-            title = { Text("Restaurar backup") },
+            title = { Text(stringResource(R.string.settings_restore_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("El backup fue verificado; todavía no se escribió nada.")
-                    Text("Cuadernos: ${manifest?.counts?.notebooks ?: 0}")
-                    Text("Páginas: ${manifest?.counts?.pages ?: 0}")
-                    Text("Elementos: ${manifest?.counts?.elements ?: 0}")
-                    Text("Assets: ${manifest?.counts?.assets ?: 0}")
-                    Text("Esquema: ${manifest?.schemaVersion ?: 0}")
-                    Text("Entradas: ${preparation.verification.entries.size}")
+                    Text(stringResource(R.string.settings_restore_verified))
+                    Text(stringResource(R.string.settings_restore_notebooks, manifest?.counts?.notebooks ?: 0))
+                    Text(stringResource(R.string.settings_restore_pages, manifest?.counts?.pages ?: 0))
+                    Text(stringResource(R.string.settings_restore_elements, manifest?.counts?.elements ?: 0))
+                    Text(stringResource(R.string.settings_restore_assets, manifest?.counts?.assets ?: 0))
+                    Text(stringResource(R.string.settings_restore_schema, manifest?.schemaVersion ?: 0))
+                    Text(stringResource(R.string.settings_restore_entries, preparation.verification.entries.size))
                 }
             },
             confirmButton = {
                 TextButton(onClick = onConfirmRestore, enabled = !state.restoring) {
-                    Text("Restaurar")
+                    Text(stringResource(R.string.action_restore))
                 }
             },
             dismissButton = {
-                TextButton(onClick = onCancelRestore) { Text("Cancelar") }
+                TextButton(onClick = onCancelRestore) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

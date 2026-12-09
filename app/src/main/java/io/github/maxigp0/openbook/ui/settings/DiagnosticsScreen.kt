@@ -19,6 +19,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import io.github.maxigp0.openbook.export.ShareFileProvider
@@ -36,7 +38,7 @@ fun DiagnosticsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Diagnóstico") },
+                title = { Text(stringResource(R.string.diagnostics_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } }
             )
         }
@@ -54,10 +56,16 @@ fun DiagnosticsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Aplicación", style = MaterialTheme.typography.titleMedium)
-                    Text("Build: ${state.build}")
-                    Text("Dispositivo: ${state.device}")
-                    Text("Cierre sucio: ${if (state.unclean) "sí" else "no"}")
+                    Text(stringResource(R.string.diagnostics_app), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.diagnostics_build, state.build))
+                    Text(stringResource(R.string.diagnostics_device, state.device))
+                    Text(
+                        stringResource(
+                            R.string.diagnostics_unclean,
+                            if (state.unclean) stringResource(R.string.diagnostics_yes)
+                            else stringResource(R.string.diagnostics_no)
+                        )
+                    )
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -65,13 +73,13 @@ fun DiagnosticsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Base de datos", style = MaterialTheme.typography.titleMedium)
-                    Text("Esquema: ${state.schema}")
-                    Text("Journal: ${state.journalMode}")
+                    Text(stringResource(R.string.diagnostics_database), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.diagnostics_schema, state.schema))
+                    Text(stringResource(R.string.diagnostics_journal, state.journalMode))
                     Text("quick_check: ${state.quickCheck ?: "—"}")
-                    Text("Carpetas: ${state.folders} · Cuadernos: ${state.notebooks}")
-                    Text("Páginas: ${state.pages} · Elementos: ${state.elements}")
-                    Text("Assets: ${state.assets}")
+                    Text(stringResource(R.string.diagnostics_counts, state.folders, state.notebooks))
+                    Text(stringResource(R.string.diagnostics_pages, state.pages, state.elements))
+                    Text(stringResource(R.string.diagnostics_assets, state.assets))
                 }
             }
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -79,13 +87,16 @@ fun DiagnosticsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Palma", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.diagnostics_palm), style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (state.acceptThreshold == null) {
-                            "Sin calibración; umbrales por defecto 0.08 / 0.23"
+                            stringResource(R.string.diagnostics_no_calibration)
                         } else {
-                            "Aceptar ${"%.3f".format(state.acceptThreshold)} · " +
-                                "Rechazar ${"%.3f".format(state.rejectThreshold ?: 0f)}"
+                            stringResource(
+                                R.string.diagnostics_calibration,
+                                state.acceptThreshold,
+                                state.rejectThreshold ?: 0f
+                            )
                         }
                     )
                 }
@@ -94,14 +105,17 @@ fun DiagnosticsScreen(
                 Text(it, color = MaterialTheme.colorScheme.error)
             }
             Button(onClick = onExportBundle, enabled = !state.bundleBusy) {
-                Text(if (state.bundleBusy) "Generando bundle…" else "Exportar support bundle")
+                Text(
+                    if (state.bundleBusy) stringResource(R.string.diagnostics_bundle_busy)
+                    else stringResource(R.string.diagnostics_bundle_export)
+                )
             }
         }
     }
     state.bundlePath?.let { path ->
         AlertDialog(
             onDismissRequest = onDismissBundle,
-            title = { Text("Bundle de diagnóstico") },
+            title = { Text(stringResource(R.string.diagnostics_bundle_title)) },
             text = { Text(path) },
             confirmButton = {
                 TextButton(onClick = {
@@ -110,15 +124,15 @@ fun DiagnosticsScreen(
                         context.startActivity(
                             Intent.createChooser(
                                 ShareLauncher.shareIntent(uri, "application/zip"),
-                                "Compartir diagnóstico"
+                                context.getString(R.string.diagnostics_share_title)
                             )
                         )
                     }
                     onDismissBundle()
-                }) { Text("Compartir") }
+                }) { Text(stringResource(R.string.action_share)) }
             },
             dismissButton = {
-                TextButton(onClick = onDismissBundle) { Text("Cerrar") }
+                TextButton(onClick = onDismissBundle) { Text(stringResource(R.string.action_close)) }
             }
         )
     }

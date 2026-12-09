@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.settings
 
 import io.github.maxigp0.openbook.AppContainer
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.app.service.RestorePreparation
 import io.github.maxigp0.openbook.data.settings.AppLanguage
 import io.github.maxigp0.openbook.data.settings.AppSettings
@@ -15,6 +16,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
+import android.app.LocaleManager
 
 data class SettingsUiState(
     val loading: Boolean = true,
@@ -65,18 +69,35 @@ class SettingsViewModel(private val container: AppContainer) {
         scope.launch(container.dispatchers.io) {
             container.settingsRepository.setLanguage(language)
             mutableState.update { it.copy(settings = it.settings.copy(language = language)) }
+            kotlinx.coroutines.withContext(container.dispatchers.main) {
+                applyLocale(language)
+            }
+        }
+    }
+
+    private fun applyLocale(language: AppLanguage) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val manager = container.context.getSystemService(LocaleManager::class.java) ?: return
+        manager.applicationLocales = when (language) {
+            AppLanguage.SYSTEM -> LocaleList.getEmptyLocaleList()
+            AppLanguage.SPANISH -> LocaleList.forLanguageTags("es")
+            AppLanguage.ENGLISH -> LocaleList.forLanguageTags("en")
         }
     }
 
     fun backup() {
         scope.launch(container.dispatchers.io) {
-            mutableState.update { it.copy(message = "Creando backup…", error = null) }
+            mutableState.update { it.copy(message = container.context.getString(R.string.settings_backup_creating), error = null) }
             val result = container.backupService.backup()
             result.onSuccess { artifact ->
                 container.counters.backups.incrementAndGet()
                 mutableState.update {
                     it.copy(
-                        message = "Backup: ${artifact.path} (${artifact.byteSize} B)",
+                        message = container.context.getString(
+                            R.string.settings_backup_ready,
+                            artifact.path,
+                            artifact.byteSize
+                        ),
                         backupPath = artifact.path
                     )
                 }
@@ -88,7 +109,7 @@ class SettingsViewModel(private val container: AppContainer) {
 
     fun prepareRestore(uri: Uri) {
         scope.launch(container.dispatchers.io) {
-            mutableState.update { it.copy(restoring = true, error = null, message = "Verificando backup…") }
+            mutableState.update { it.copy(restoring = true, error = null, message = container.context.getString(R.string.settings_restore_verifying)) }
             val result = container.backupService.prepareRestore(uri)
             result.onSuccess { preparation ->
                 mutableState.update {
@@ -105,7 +126,7 @@ class SettingsViewModel(private val container: AppContainer) {
     fun confirmRestore() {
         val preparation = mutableState.value.pendingRestore ?: return
         scope.launch(container.dispatchers.io) {
-            mutableState.update { it.copy(restoring = true, message = "Restaurando…", error = null) }
+            mutableState.update { it.copy(restoring = true, message = container.context.getString(R.string.settings_restore_running), error = null) }
             val result = container.backupService.restore(preparation)
             result.onSuccess { restore ->
                 container.counters.restores.incrementAndGet()
@@ -113,7 +134,7 @@ class SettingsViewModel(private val container: AppContainer) {
                     it.copy(
                         restoring = false,
                         pendingRestore = null,
-                        message = if (restore.success) "Restauración completada" else restore.message
+                        message = if (restore.success) container.context.getString(R.string.settings_restore_done) else restore.message
                     )
                 }
                 refresh()
@@ -134,7 +155,7 @@ class SettingsViewModel(private val container: AppContainer) {
         scope.launch(container.dispatchers.io) {
             val result = container.calibrationService.reset()
             if (result.isSuccess) {
-                mutableState.update { it.copy(calibration = null, message = "Calibración borrada") }
+                mutableState.update { it.copy(calibration = null, message = container.context.getString(R.string.settings_calibration_cleared)) }
             } else {
                 mutableState.update { it.copy(error = result.exceptionOrNull()?.message) }
             }

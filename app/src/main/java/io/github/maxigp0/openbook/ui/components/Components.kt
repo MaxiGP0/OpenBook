@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 
 val NotebookPalette = listOf(
     0xFF1D4ED8.toInt(),
@@ -80,7 +82,7 @@ fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
 fun ConfirmDialog(
     title: String,
     message: String,
-    confirmLabel: String = "Eliminar",
+    confirmLabel: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -89,10 +91,12 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = { onConfirm(); onDismiss() }) { Text(confirmLabel) }
+            TextButton(onClick = { onConfirm(); onDismiss() }) {
+                Text(confirmLabel ?: stringResource(R.string.action_delete))
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

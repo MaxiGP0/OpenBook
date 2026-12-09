@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.editor
 
 import io.github.maxigp0.openbook.AppContainer
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.data.db.ElementDao
 import io.github.maxigp0.openbook.data.db.LayerDao
 import io.github.maxigp0.openbook.data.db.PageDao
@@ -96,14 +97,14 @@ class EditorViewModel(private val container: AppContainer) {
             mutableState.update { it.copy(loading = true, error = null) }
             val notebook = container.notebookPort.notebook(id)
             if (notebook == null) {
-                mutableState.update { it.copy(loading = false, error = "Cuaderno no encontrado") }
+                mutableState.update { it.copy(loading = false, error = container.context.getString(R.string.error_notebook_missing)) }
                 return@launch
             }
             var pages = container.notebookPort.let { PageDao(container.database.writableDatabase).all(id) }
             if (pages.isEmpty()) {
                 createInitialPage(notebook).onFailure {
                     mutableState.update { state ->
-                        state.copy(loading = false, error = it.message ?: "No se pudo crear la página")
+                        state.copy(loading = false, error = it.message ?: container.context.getString(R.string.error_create_page))
                     }
                     return@launch
                 }
@@ -190,7 +191,7 @@ class EditorViewModel(private val container: AppContainer) {
             if (result.isFailure) {
                 mutableState.update { state ->
                     state.copy(
-                        error = result.exceptionOrNull()?.message ?: "No se pudo guardar el trazo",
+                        error = result.exceptionOrNull()?.message ?: container.context.getString(R.string.error_stroke_save),
                         elements = state.elements + (
                             pageId to state.elements[pageId].orEmpty().filterNot { it.id == element.id }
                             )
@@ -259,7 +260,7 @@ class EditorViewModel(private val container: AppContainer) {
             } else {
                 mutableState.update {
                     it.copy(
-                        error = result.exceptionOrNull()?.message ?: "No se pudo insertar el texto",
+                        error = result.exceptionOrNull()?.message ?: container.context.getString(R.string.error_text_save),
                         elements = it.elements + (
                             pageId to it.elements[pageId].orEmpty().filterNot { e -> e.id == element.id }
                             )
@@ -291,7 +292,7 @@ class EditorViewModel(private val container: AppContainer) {
             val result = container.commandExecutor.submit(command)
             if (result.isFailure) {
                 mutableState.update {
-                    it.copy(error = result.exceptionOrNull()?.message ?: "No se pudo borrar")
+                    it.copy(error = result.exceptionOrNull()?.message ?: container.context.getString(R.string.error_erase))
                 }
                 reloadFromDatabase()
             } else {
@@ -353,7 +354,7 @@ class EditorViewModel(private val container: AppContainer) {
         val state = mutableState.value
         val page = state.pages.getOrNull(index) ?: return
         if (state.pages.size <= 1) {
-            mutableState.update { it.copy(error = "Un cuaderno necesita al menos una página") }
+            mutableState.update { it.copy(error = container.context.getString(R.string.page_manager_minimum)) }
             return
         }
         val command = DeletePage(
@@ -403,7 +404,7 @@ class EditorViewModel(private val container: AppContainer) {
     fun exportPagePng() {
         val page = mutableState.value.activePage ?: return
         scope.launch(container.dispatchers.io) {
-            mutableState.update { it.copy(exporting = true, exportMessage = "Exportando PNG…") }
+            mutableState.update { it.copy(exporting = true, exportMessage = container.context.getString(R.string.editor_exporting_png)) }
             val result = container.exportService.exportPagePng(page.id)
             result.onSuccess { artifact ->
                 container.counters.exports.incrementAndGet()
@@ -412,7 +413,7 @@ class EditorViewModel(private val container: AppContainer) {
                         exporting = false,
                         exportPath = artifact.path,
                         exportMime = artifact.mime,
-                        exportMessage = "PNG listo para compartir"
+                        exportMessage = container.context.getString(R.string.editor_export_png_ready)
                     )
                 }
             }.onFailure { throwable ->
@@ -420,7 +421,7 @@ class EditorViewModel(private val container: AppContainer) {
                     it.copy(
                         exporting = false,
                         exportMessage = null,
-                        error = throwable.message ?: "No se pudo exportar el PNG"
+                        error = throwable.message ?: container.context.getString(R.string.error_export_png)
                     )
                 }
             }
@@ -430,7 +431,7 @@ class EditorViewModel(private val container: AppContainer) {
     fun exportNotebookPdf() {
         val notebook = mutableState.value.notebook ?: return
         scope.launch(container.dispatchers.io) {
-            mutableState.update { it.copy(exporting = true, exportMessage = "Exportando PDF…") }
+            mutableState.update { it.copy(exporting = true, exportMessage = container.context.getString(R.string.editor_exporting_pdf)) }
             val result = container.exportService.exportNotebookPdf(notebook.id)
             result.onSuccess { artifact ->
                 container.counters.exports.incrementAndGet()
@@ -439,7 +440,7 @@ class EditorViewModel(private val container: AppContainer) {
                         exporting = false,
                         exportPath = artifact.path,
                         exportMime = artifact.mime,
-                        exportMessage = "PDF listo para compartir"
+                        exportMessage = container.context.getString(R.string.editor_export_pdf_ready)
                     )
                 }
             }.onFailure { throwable ->
@@ -447,7 +448,7 @@ class EditorViewModel(private val container: AppContainer) {
                     it.copy(
                         exporting = false,
                         exportMessage = null,
-                        error = throwable.message ?: "No se pudo exportar el PDF"
+                        error = throwable.message ?: container.context.getString(R.string.error_export_pdf)
                     )
                 }
             }
@@ -518,7 +519,7 @@ class EditorViewModel(private val container: AppContainer) {
             id = LayerId(UUID.randomUUID().toString()),
             pageId = page.id,
             position = index,
-            name = "Capa ${index + 1}",
+            name = container.context.getString(R.string.layer_default_name, index + 1),
             visible = true,
             opacity = 1f,
             createdAt = now,
@@ -528,7 +529,7 @@ class EditorViewModel(private val container: AppContainer) {
 
     private fun report(result: Result<Unit>) {
         mutableState.update {
-            it.copy(error = result.exceptionOrNull()?.message ?: "Operación fallida")
+            it.copy(error = result.exceptionOrNull()?.message ?: container.context.getString(R.string.error_operations))
         }
     }
 

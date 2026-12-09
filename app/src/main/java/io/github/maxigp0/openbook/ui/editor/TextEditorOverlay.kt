@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 
 @Composable
 fun TextEditorOverlay(
@@ -22,7 +24,7 @@ fun TextEditorOverlay(
     var text by remember { mutableStateOf(initialText) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Texto") },
+        title = { Text(stringResource(R.string.editor_text_title)) },
         text = {
             BasicTextField(
                 value = text,
@@ -33,9 +35,9 @@ fun TextEditorOverlay(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(text); onDismiss() }, enabled = text.isNotBlank()) {
-                Text("Insertar")
+                Text(stringResource(R.string.action_insert))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

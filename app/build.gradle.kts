@@ -1,9 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.isFile) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystorePropertiesFile.isFile
 
 android {
     namespace = "io.github.maxigp0.openbook"
@@ -14,7 +24,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0-phase0a"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -26,14 +36,52 @@ android {
         buildConfigField("int", "FEATURE_PAGE_CAP", "0")
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = rootProject.file(
+                    keystoreProperties.getProperty("storeFile")
+                        ?: error("keystore.properties: storeFile missing")
+                )
+                storePassword = keystoreProperties.getProperty("storePassword")
+                    ?: error("keystore.properties: storePassword missing")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                    ?: error("keystore.properties: keyAlias missing")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                    ?: error("keystore.properties: keyPassword missing")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("cutRelease") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            versionNameSuffix = "-cut"
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            buildConfigField("boolean", "FEATURE_LASSO_ROTATION", "false")
+            buildConfigField("boolean", "FEATURE_TEXT_ROTATION", "false")
+            buildConfigField("boolean", "FEATURE_EXTRA_LAYERS", "false")
+            buildConfigField("float", "FEATURE_MAX_ZOOM", "1.5f")
+            buildConfigField("float", "FEATURE_RENDER_SCALE", "0.75f")
+            buildConfigField("int", "FEATURE_PAGE_CAP", "0")
         }
     }
 

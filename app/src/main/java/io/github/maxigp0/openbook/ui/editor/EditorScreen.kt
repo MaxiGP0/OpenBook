@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.maxigp0.openbook.domain.model.Tool
 import io.github.maxigp0.openbook.export.ShareFileProvider
@@ -115,8 +117,8 @@ fun EditorScreen(
             state.exportPath?.let { path ->
                 AlertDialog(
                     onDismissRequest = viewModel::clearExport,
-                    title = { Text("Exportación lista") },
-                    text = { Text(state.exportMessage ?: "Archivo generado") },
+                    title = { Text(stringResource(R.string.editor_export_ready)) },
+                    text = { Text(state.exportMessage ?: stringResource(R.string.editor_export_ready)) },
                     confirmButton = {
                         TextButton(onClick = {
                             runCatching {
@@ -124,15 +126,15 @@ fun EditorScreen(
                                 context.startActivity(
                                     Intent.createChooser(
                                         ShareLauncher.shareIntent(uri, state.exportMime),
-                                        "Compartir exportación"
+                                        context.getString(R.string.editor_export_share_title)
                                     )
                                 )
                             }
                             viewModel.clearExport()
-                        }) { Text("Compartir") }
+                        }) { Text(stringResource(R.string.action_share)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = viewModel::clearExport) { Text("Cerrar") }
+                        TextButton(onClick = viewModel::clearExport) { Text(stringResource(R.string.action_close)) }
                     }
                 )
             }

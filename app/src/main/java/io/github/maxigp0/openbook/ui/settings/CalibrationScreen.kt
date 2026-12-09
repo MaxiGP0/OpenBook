@@ -17,6 +17,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.maxigp0.openbook.render.input.CalibrationProbeView
 
@@ -30,7 +32,7 @@ fun CalibrationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Calibración de palma") },
+                title = { Text(stringResource(R.string.calibration_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } }
             )
         }
@@ -48,23 +50,25 @@ fun CalibrationScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Apoya la palma y dibuja trazos cortos con el lápiz. El protocolo manual de " +
-                        "300 intentos por condición sigue siendo la compuerta de validación.",
+                    stringResource(R.string.calibration_help),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 val calibration = state.calibration
                 Text(
                     if (calibration == null) {
-                        "Sin registro guardado. Umbrales por defecto: aceptar 0.08 / rechazar 0.23."
+                        stringResource(R.string.calibration_none)
                     } else {
-                        "Último registro: ${calibration.sampleCount} muestras, " +
-                            "aceptar ${"%.3f".format(calibration.acceptThreshold)}, " +
-                            "rechazar ${"%.3f".format(calibration.rejectThreshold)}, " +
-                            "gap ${"%.3f".format(calibration.gap)}."
+                        stringResource(
+                            R.string.calibration_last,
+                            calibration.sampleCount,
+                            calibration.acceptThreshold,
+                            calibration.rejectThreshold,
+                            calibration.gap
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
-                Button(onClick = onReset) { Text("Borrar registro") }
+                Button(onClick = onReset) { Text(stringResource(R.string.calibration_clear)) }
             }
             AndroidView(
                 modifier = Modifier

@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.Folder
 import io.github.maxigp0.openbook.domain.model.Notebook
 import io.github.maxigp0.openbook.domain.model.NotebookId
@@ -57,16 +59,16 @@ fun LibraryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("OpenBook") },
+                title = { Text(stringResource(R.string.library_title)) },
                 actions = {
-                    TextButton(onClick = onRecovery) { Text("Recuperar") }
-                    TextButton(onClick = onSettings) { Text("Ajustes") }
+                    TextButton(onClick = onRecovery) { Text(stringResource(R.string.action_recovery)) }
+                    TextButton(onClick = onSettings) { Text(stringResource(R.string.action_settings)) }
                 }
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                text = { Text("Nuevo cuaderno") },
+                text = { Text(stringResource(R.string.library_new_notebook)) },
                 icon = { Text("+") },
                 onClick = { createNotebook = true }
             )
@@ -79,7 +81,12 @@ fun LibraryScreen(
         ) {
             val selected = state.folders.firstOrNull { it.id == state.selectedFolderId }
             TextButton(onClick = { onSelectFolder(null) }) {
-                Text(if (selected == null) "Todos los cuadernos" else "← Todas las carpetas")
+                Text(
+                    stringResource(
+                        if (selected == null) R.string.library_all_notebooks
+                        else R.string.library_back_folders
+                    )
+                )
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 160.dp),
@@ -109,8 +116,10 @@ fun LibraryScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        SectionHeader("Carpetas")
-                        TextButton(onClick = { createFolder = true }) { Text("+ Nueva carpeta") }
+                        SectionHeader(stringResource(R.string.library_folders))
+                        TextButton(onClick = { createFolder = true }) {
+                            Text(stringResource(R.string.library_new_folder))
+                        }
                     }
                 }
                 items(state.folders, key = { it.id.value }) { folder ->
@@ -124,14 +133,15 @@ fun LibraryScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SectionHeader(
-                        if (selected == null) "Cuadernos" else "Cuadernos en ${selected.name}"
+                        if (selected == null) stringResource(R.string.library_notebooks)
+                        else stringResource(R.string.library_notebooks_in, selected.name)
                     )
                 }
                 if (state.notebooks.isEmpty() && !state.loading) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyState(
-                            title = "Sin cuadernos",
-                            message = "Crea un cuaderno para empezar a escribir sin conexión."
+                            title = stringResource(R.string.library_empty_title),
+                            message = stringResource(R.string.library_empty_body)
                         )
                     }
                 }
@@ -162,7 +172,7 @@ fun LibraryScreen(
     renameNotebook?.let { notebook ->
         RenameDialog(
             initial = notebook.title,
-            title = "Renombrar cuaderno",
+            title = stringResource(R.string.library_rename_notebook),
             onRename = { onRenameNotebook(notebook, it) },
             onDismiss = { renameNotebook = null }
         )
@@ -170,23 +180,23 @@ fun LibraryScreen(
     renameFolder?.let { folder ->
         RenameDialog(
             initial = folder.name,
-            title = "Renombrar carpeta",
+            title = stringResource(R.string.library_rename_folder),
             onRename = { name -> onRenameFolder(folder, name) },
             onDismiss = { renameFolder = null }
         )
     }
     deleteNotebook?.let { notebook ->
         ConfirmDialog(
-            title = "Eliminar cuaderno",
-            message = "¿Eliminar «${notebook.title}»? El contenido dejará de aparecer en la biblioteca.",
+            title = stringResource(R.string.library_delete_notebook_title),
+            message = stringResource(R.string.library_delete_notebook_message, notebook.title),
             onConfirm = { onDeleteNotebook(notebook) },
             onDismiss = { deleteNotebook = null }
         )
     }
     deleteFolder?.let { folder ->
         ConfirmDialog(
-            title = "Eliminar carpeta",
-            message = "¿Eliminar «${folder.name}»? Los cuadernos quedarán sin carpeta.",
+            title = stringResource(R.string.library_delete_folder_title),
+            message = stringResource(R.string.library_delete_folder_message, folder.name),
             onConfirm = { onDeleteFolder(folder) },
             onDismiss = { deleteFolder = null }
         )

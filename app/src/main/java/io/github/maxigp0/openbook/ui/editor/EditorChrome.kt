@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.command.SaveState
 import io.github.maxigp0.openbook.domain.model.Tool
 
@@ -45,10 +47,14 @@ fun EditorChrome(
         TopAppBar(
             title = {
                 Column {
-                    Text(state.notebook?.title ?: "Cuaderno", style = MaterialTheme.typography.titleMedium)
+                    Text(state.notebook?.title ?: stringResource(R.string.default_notebook_name), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Página ${state.activePageIndex + 1}/${state.pages.size.coerceAtLeast(1)} · " +
-                            saveLabel(state.saveState),
+                        text = stringResource(
+                            R.string.editor_page_status,
+                            state.activePageIndex + 1,
+                            state.pages.size.coerceAtLeast(1),
+                            saveLabel(state.saveState)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -56,25 +62,25 @@ fun EditorChrome(
             },
             navigationIcon = { TextButton(onClick = onBack) { Text("←") } },
             actions = {
-                TextButton(onClick = onUndo, enabled = state.canUndo) { Text("Deshacer") }
-                TextButton(onClick = onRedo, enabled = state.canRedo) { Text("Rehacer") }
+                TextButton(onClick = onUndo, enabled = state.canUndo) { Text(stringResource(R.string.action_undo)) }
+                TextButton(onClick = onRedo, enabled = state.canRedo) { Text(stringResource(R.string.action_redo)) }
                 androidx.compose.foundation.layout.Box {
-                    TextButton(onClick = { exportOpen = true }) { Text("Exportar") }
+                    TextButton(onClick = { exportOpen = true }) { Text(stringResource(R.string.action_export)) }
                     DropdownMenu(expanded = exportOpen, onDismissRequest = { exportOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Página a PNG") },
+                            text = { Text(stringResource(R.string.editor_page_to_png)) },
                             onClick = { exportOpen = false; onExport(true) }
                         )
                         DropdownMenuItem(
-                            text = { Text("Cuaderno a PDF") },
+                            text = { Text(stringResource(R.string.editor_notebook_to_pdf)) },
                             onClick = { exportOpen = false; onExport(false) }
                         )
                     }
                 }
-                TextButton(onClick = onPageManager) { Text("Páginas") }
+                TextButton(onClick = onPageManager) { Text(stringResource(R.string.editor_pages)) }
                 androidx.compose.foundation.layout.Box {
                     TextButton(onClick = { layersOpen = true }) {
-                        Text(state.activeLayers.firstOrNull { it.id == state.activeLayerId }?.name ?: "Capa")
+                        Text(state.activeLayers.firstOrNull { it.id == state.activeLayerId }?.name ?: stringResource(R.string.editor_layer))
                     }
                     DropdownMenu(expanded = layersOpen, onDismissRequest = { layersOpen = false }) {
                         state.activeLayers.asReversed().forEach { layer ->
@@ -98,11 +104,11 @@ fun EditorChrome(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ToolChip("Bolígrafo", state.tool == Tool.PEN) { onTool(Tool.PEN) }
-            ToolChip("Resaltador", state.tool == Tool.HIGHLIGHTER) { onTool(Tool.HIGHLIGHTER) }
-            ToolChip("Borrador", state.tool == Tool.ERASER) { onTool(Tool.ERASER) }
-            ToolChip("Texto", state.tool == Tool.TEXT) { onText() }
-            ToolChip("Mano", state.tool == Tool.HAND) { onTool(Tool.HAND) }
+            ToolChip(stringResource(R.string.editor_tool_pen), state.tool == Tool.PEN) { onTool(Tool.PEN) }
+            ToolChip(stringResource(R.string.editor_tool_highlighter), state.tool == Tool.HIGHLIGHTER) { onTool(Tool.HIGHLIGHTER) }
+            ToolChip(stringResource(R.string.editor_tool_eraser), state.tool == Tool.ERASER) { onTool(Tool.ERASER) }
+            ToolChip(stringResource(R.string.editor_tool_text), state.tool == Tool.TEXT) { onText() }
+            ToolChip(stringResource(R.string.editor_tool_hand), state.tool == Tool.HAND) { onTool(Tool.HAND) }
         }
     }
 }
@@ -112,9 +118,10 @@ private fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
 }
 
+@Composable
 private fun saveLabel(state: SaveState): String = when (state) {
-    SaveState.Saved -> "guardado"
-    SaveState.PendingDraft -> "guardando trazo"
-    is SaveState.PendingElements -> "guardando ${state.count}"
-    SaveState.Blocked -> "escritura bloqueada"
+    SaveState.Saved -> stringResource(R.string.editor_saved)
+    SaveState.PendingDraft -> stringResource(R.string.editor_saving_draft)
+    is SaveState.PendingElements -> stringResource(R.string.editor_saving_elements, state.count)
+    SaveState.Blocked -> stringResource(R.string.editor_write_blocked)
 }

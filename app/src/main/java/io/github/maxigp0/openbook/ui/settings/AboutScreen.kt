@@ -14,6 +14,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.BuildConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -22,7 +24,7 @@ fun AboutScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Acerca de OpenBook") },
+                title = { Text(stringResource(R.string.about_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } }
             )
         }
@@ -35,12 +37,12 @@ fun AboutScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("OpenBook ${BuildConfig.VERSION_NAME}")
-            Text("Cuaderno de notas manuscritas local, sin cuentas ni telemetría.")
-            Text("Licencia: GNU AGPL-3.0.")
-            Text("PDF: MuPDF 1.28.5 (Artifex), usado bajo AGPL.")
-            Text("Tipografía: Noto Sans (SIL Open Font License).")
-            Text("Código fuente: github.com/MaxiGP0/OpenBook")
+            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+            Text(stringResource(R.string.about_tagline))
+            Text(stringResource(R.string.about_license))
+            Text(stringResource(R.string.about_mupdf))
+            Text(stringResource(R.string.about_font))
+            Text(stringResource(R.string.about_source))
         }
     }
 }

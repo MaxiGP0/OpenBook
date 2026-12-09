@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.PaperTemplate
 
 @Composable
@@ -22,7 +24,7 @@ fun PageTemplateDialog(
     var template by remember { mutableStateOf(PaperTemplate.RULED) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Plantilla de la página") },
+        title = { Text(stringResource(R.string.editor_page_template_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PaperTemplate.entries.forEach { option ->
@@ -32,9 +34,9 @@ fun PageTemplateDialog(
                         label = {
                             Text(
                                 when (option) {
-                                    PaperTemplate.PLAIN -> "Lisa"
-                                    PaperTemplate.RULED -> "Rayada"
-                                    PaperTemplate.GRID -> "Cuadriculada"
+                                    PaperTemplate.PLAIN -> stringResource(R.string.template_plain)
+                                    PaperTemplate.RULED -> stringResource(R.string.template_ruled)
+                                    PaperTemplate.GRID -> stringResource(R.string.template_grid)
                                 }
                             )
                         }
@@ -43,8 +45,8 @@ fun PageTemplateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(template); onDismiss() }) { Text("Añadir") }
+            TextButton(onClick = { onConfirm(template); onDismiss() }) { Text(stringResource(R.string.action_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

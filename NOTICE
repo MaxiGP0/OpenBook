@@ -1,0 +1,27 @@
+OpenBook
+Copyright (C) 2026 Máximo Gómez Pessoa
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. The full license text is in LICENSE.
+
+Third-party components:
+
+- MuPDF 1.28.5, Copyright (C) 2004-2025 Artifex Software, Inc.
+  Licensed under the GNU Affero General Public License version 3.
+  Source: https://mupdf.com/ and https://github.com/ArtifexSoftware/mupdf
+
+- Noto Sans, Copyright 2010-2025 Google LLC.
+  Licensed under the SIL Open Font License 1.1.
+  Source: https://fonts.google.com/noto
+
+- AndroidX, Jetpack Compose, Kotlin, Kotlin Coroutines and Kotlin
+  Serialization, Copyright The Android Open Source Project and JetBrains.
+  Licensed under the Apache License 2.0.
+
+- JUnit, AndroidX Test and related test libraries are test-only dependencies
+  under the Eclipse Public License 1.0 or Apache License 2.0 as applicable.
+
+The application contains no proprietary analytics, advertising, account or
+network SDK. It requests no INTERNET permission.

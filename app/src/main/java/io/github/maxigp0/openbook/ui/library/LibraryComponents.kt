@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.Folder
 import io.github.maxigp0.openbook.domain.model.Notebook
 import io.github.maxigp0.openbook.ui.components.ColorSwatch
@@ -81,11 +83,11 @@ fun FolderCard(
                 Box {
                     TextButton(onClick = { menu = true }) { Text("⋯") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Renombrar") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = {
                             menu = false
                             onRename()
                         })
-                        DropdownMenuItem(text = { Text("Eliminar") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
                             menu = false
                             onDelete()
                         })
@@ -93,7 +95,8 @@ fun FolderCard(
                 }
             }
             Text(
-                text = if (selected) "Carpeta seleccionada" else "Carpeta",
+                text = if (selected) stringResource(R.string.library_folder_selected)
+                else stringResource(R.string.library_folder),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -140,11 +143,11 @@ fun NotebookCard(
                 Box {
                     TextButton(onClick = { menu = true }) { Text("⋯") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Renombrar") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = {
                             menu = false
                             onRename()
                         })
-                        DropdownMenuItem(text = { Text("Eliminar") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
                             menu = false
                             onDelete()
                         })
@@ -152,8 +155,12 @@ fun NotebookCard(
                 }
             }
             Text(
-                text = "${notebook.pageSize.widthMm.toInt()} × ${notebook.pageSize.heightMm.toInt()} mm · " +
-                    notebook.defaultTemplate.name.lowercase(),
+                text = stringResource(
+                    R.string.library_notebook_dimensions,
+                    notebook.pageSize.widthMm.toInt(),
+                    notebook.pageSize.heightMm.toInt(),
+                    templateLabel(notebook.defaultTemplate)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -164,9 +171,9 @@ fun NotebookCard(
 @Composable
 fun CreateNotebookDialog(onCreate: (String, Int) -> Unit, onDismiss: () -> Unit) {
     NameColorDialog(
-        title = "Nuevo cuaderno",
-        initialName = "Cuaderno",
-        confirmLabel = "Crear",
+        title = stringResource(R.string.library_new_notebook_title),
+        initialName = stringResource(R.string.default_notebook_name),
+        confirmLabel = stringResource(R.string.action_create),
         onConfirm = onCreate,
         onDismiss = onDismiss
     )
@@ -175,9 +182,9 @@ fun CreateNotebookDialog(onCreate: (String, Int) -> Unit, onDismiss: () -> Unit)
 @Composable
 fun CreateFolderDialog(onCreate: (String, Int) -> Unit, onDismiss: () -> Unit) {
     NameColorDialog(
-        title = "Nueva carpeta",
-        initialName = "Carpeta",
-        confirmLabel = "Crear",
+        title = stringResource(R.string.library_new_folder_title),
+        initialName = stringResource(R.string.default_folder_name),
+        confirmLabel = stringResource(R.string.action_create),
         onConfirm = onCreate,
         onDismiss = onDismiss
     )
@@ -199,12 +206,22 @@ fun RenameDialog(initial: String, title: String, onRename: (String) -> Unit, onD
         },
         confirmButton = {
             TextButton(onClick = { onRename(name); onDismiss() }, enabled = name.isNotBlank()) {
-                Text("Guardar")
+                Text(stringResource(R.string.action_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
+
+@Composable
+private fun templateLabel(template: io.github.maxigp0.openbook.domain.model.PaperTemplate): String =
+    stringResource(
+        when (template) {
+            io.github.maxigp0.openbook.domain.model.PaperTemplate.PLAIN -> R.string.template_plain
+            io.github.maxigp0.openbook.domain.model.PaperTemplate.RULED -> R.string.template_ruled
+            io.github.maxigp0.openbook.domain.model.PaperTemplate.GRID -> R.string.template_grid
+        }
+    )
 
 @Composable
 private fun NameColorDialog(
@@ -239,6 +256,6 @@ private fun NameColorDialog(
                 Text(confirmLabel)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

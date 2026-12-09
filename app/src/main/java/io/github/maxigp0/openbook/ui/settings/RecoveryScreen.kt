@@ -18,6 +18,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.maxigp0.openbook.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +32,7 @@ fun RecoveryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Recuperación") },
+                title = { Text(stringResource(R.string.recovery_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("←") } }
             )
         }
@@ -49,25 +51,24 @@ fun RecoveryScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        if (info?.unclean == true) "La sesión anterior no cerró limpiamente"
-                        else "No hay cierre sucio pendiente",
+                        if (info?.unclean == true) stringResource(R.string.recovery_unclean)
+                        else stringResource(R.string.recovery_clean),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Text("Cuadernos: ${info?.notebooks ?: 0}")
-                    Text("Páginas: ${info?.pages ?: 0}")
-                    Text("Elementos confirmados: ${info?.confirmedElements ?: 0}")
-                    Text("Borradores pendientes: ${info?.drafts?.size ?: 0}")
-                    info?.sessionId?.let { Text("Sesión: $it", style = MaterialTheme.typography.bodySmall) }
+                    Text(stringResource(R.string.recovery_notebooks, info?.notebooks ?: 0))
+                    Text(stringResource(R.string.recovery_pages, info?.pages ?: 0))
+                    Text(stringResource(R.string.recovery_elements, info?.confirmedElements ?: 0))
+                    Text(stringResource(R.string.recovery_drafts, info?.drafts?.size ?: 0))
+                    info?.sessionId?.let { Text(stringResource(R.string.recovery_session, it), style = MaterialTheme.typography.bodySmall) }
                 }
             }
             if (state.busy) CircularProgressIndicator()
             Text(
-                "Los trazos confirmados ya están en SQLite. Al recuperar, cada borrador se convierte " +
-                    "en un trazo confirmado; al descartar se elimina sin tocar lo confirmado.",
+                stringResource(R.string.recovery_help),
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(onClick = onPromote, enabled = !state.busy) { Text("Recuperar borradores") }
-            OutlinedButton(onClick = onDiscard, enabled = !state.busy) { Text("Descartar borradores") }
+            Button(onClick = onPromote, enabled = !state.busy) { Text(stringResource(R.string.action_promote_drafts)) }
+            OutlinedButton(onClick = onDiscard, enabled = !state.busy) { Text(stringResource(R.string.action_discard_drafts)) }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
