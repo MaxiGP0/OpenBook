@@ -1,6 +1,7 @@
 # Goldfish Review Report
 
-**Target:** `docs/designs/openbook.md` (full file, lines 1–821, Stage 8 Intermediate Zoom Out)
+**Target:** `docs/designs/openbook.md` (full file, lines 1–1358, second review pass, Stage 8 Intermediate Zoom Out)
+**Verdict:** No new Blocker. Four Majors and four Nits remain; each is a residual contradiction or a side effect of a fix.
 
 ## Reviewer Status
 
@@ -8,87 +9,60 @@
 | --- | --- |
 | `egm-zoom-out` | completed |
 
-## Context Read
+## Convergence
 
-- `zoom_out_report.md` (Stage 5)
-- `comprehension_report.md` (Stage 6)
-- `critic_report.md` (Stage 7)
-- `goldfish_review_report.md` (resolution)
+Applied and verified: power-loss/`NORMAL` split, ground-truth palm metric and samples, draft `sequence`/`PendingStroke`, surface-first `RootInputGate`, `PdfCrop` in domain/`PdfCropElement`, 92 MB + 20 MB transient budget, asset pinning, highlighter separation, canonical schema-new paragraph, NFR/ToC levels, sentinel velocity, backup write rejection, Release Contract/FeatureFlags, and the 0A/0B split. Settled items are not reopened.
 
-## Status of Prior Findings
+## Majors
 
-| Prior finding | Status after the fixes |
-| --- | --- |
-| Phase 0 gate vs implementation order (Stage 5 Blocker 1) | Still open. The plan order is unchanged. |
-| Writer queue and durability (Stage 7 Major 6) | Still open. Queue depth and commit deadline are undefined. |
-| Memory budget arithmetic (Stage 7 Blocker 5) | Partially fixed. 72 MB is declared, but 42 MB is not derived from page dimensions and there is no single owner. |
-| `RootInputGate` (Stage 7 Major 7) | Added, but placement is inconsistent between the diagram, §7 and `MainActivity`. |
-| Restore atomicity (Stage 7 Major 8) | Improved, but restore peak storage and marker phases are incomplete. |
-| Threat model (Stage 7 Major 9) | Added as a list, but no numeric caps, enforcement point or hostile-input test. |
-| Layer opacity and layer-switch cost | New gap introduced/exposed by the three-cache model. |
-| Full v1 scope and cut order (Stage 5 Major 2) | Still open. No vertical slice or staffing assumption. |
+### 1. La separación del resaltador deja la composición, el z-order y la opacidad sin dueño - Severity: Major
 
-## Prioritized Findings
+* **Affected Scope:** §6 (lines 260, 264, 270); §8 (line 325); Appendix A.3 (line 1093); §6 memory table (lines 280–289); §4 `layers.opacity` (line 219).
+* **Discrepancy Description:** El resaltador se excluye de `active` y se dibuja en una pasada multiply separada después de `below`/`active`, pero `active` se define como "elementos ya terminados de la capa activa", así que excluirlo contradice el contrato del caché. Un trazo de bolígrafo posterior al resaltador en la misma capa se pinta en `active` y queda cubierto por la pasada multiply; un resaltador en otra capa no tiene z-order definido. Un lote de resaltador terminado no tiene caché dueño: o se redibuja con `saveLayer` por frame (contra 8 ms) o necesita un cuarto bitmap no previsto en los 72 MB. Tampoco se define `layers.opacity <1` por capa vs por elemento.
+* **Recommendation:** Definir composición por capa y posición de elemento: buffer multiply por capa con cuota explícita en `BitmapBudget`, o precomponer el resaltador en `below` cuando queda debajo de la tinta, con runs en `active` cuando corresponda. Definir opacidad de capa por capa (no por elemento) o restringirla. Golden tests de bolígrafo sobre resaltador, resaltador en capa no activa, opacidad y export.
 
-### 1. La compuerta de Fase 0 sigue contradicha por el orden de implementación - Severity: Blocker
+### 2. El tombstone de assets no existe en el esquema y `asset_refs` no tiene dueño - Severity: Major
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** Detailed Implementation Plan (line 562); Technical Plan §15 (lines 386–394); §14 risks (line 374); Open Questions (line 78).
-* **Finding & Recommendation:** El plan sigue ordenando build → dominio → SQLite → PDF → render/input → UI → export/backup → "tests y spike". §15 dice que las tres pruebas de la tablet se ejecutan antes de construir la UI completa, y §14 dice que el spike decide antes de la UI. Los archivos del harness debug están al final de las tablas. Un implementador que siga la línea 562 construye la app entera antes de medir las hipótesis de palma y memoria que justifican la arquitectura. Es el Blocker 1 de la Etapa 5; se agregó §15 pero no se reordenó el plan.
-* **Recomendación:** Hacer de Fase 0 una compuerta dura: crear primero el harness, los fixtures y el protocolo de medición; correr input/render/persistencia; registrar pass/fail contra §15; recién entonces empezar dominio/PDF/UI. Si se necesita un esqueleto mínimo de producción para el harness, decirlo y poner un checkpoint stop/go antes de la UI completa. Reconciliar línea 562, §15 y §14 en un solo orden autoritativo.
+* **Affected Scope:** §4 (line 236); §8 (line 320); §9 (line 348); Appendix A.1 `pages`/`layers`/`elements`/`asset_refs` (lines 922–972); §3 `data.asset` (line 196).
+* **Discrepancy Description:** El fix de ciclo de vida dice que `asset_refs` es la única fuente de referencias y que `DeletePage`/`DeleteLayer` usan tombstone/soft delete hasta que el undo expire, pero el esquema no tiene `deleted_at` ni tombstone en pages/layers/elements; solo notebooks lo tiene. `asset_refs` no tiene FK al owner ni regla de limpieza en hard delete. Ante muerte de proceso y reapertura dentro del horizonte de undo, una página soft-deleted o reaparece o se borra de verdad y sus refs quedan huérfanas. `pages.background_asset_id` con `ON DELETE SET NULL` es una segunda fuente de referencia de fondo.
+* **Recommendation:** Agregar tombstone persistido (`deleted_at` o tabla pending-deletion) y limpieza transaccional de refs en hard delete; derivar raíces de GC de filas vivas + tombstoned + undo en memoria; documentar la FK de fondo como integridad solamente o eliminarla. Tests de borrar página/capa con assets, GC, undo/redo y kill antes de la purga.
 
-### 2. La cola del writer sigue metiendo latencia de storage en el camino del lápiz y deja trazos terminados en riesgo - Severity: Major
+### 3. El plan de fases sigue sin ser ejecutable después del split 0A/0B - Severity: Major
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §5 "Commit por trazo" y recovery (lines 226–228); §4 writer (line 221); Goal 7 (line 52); §12 "Trazo perdido" (line 355); §14 SQLite risk (line 375); §15 persistence test (line 392); backup (line 229).
-* **Finding & Recommendation:** La UI puede aceptar el siguiente trazo mientras la cola acotada del writer tenga espacio, y la recuperación promete solo "el último trazo no confirmado" desde `draft_strokes`. La cola puede contener más de un trazo terminado; un trazo corto puede terminar antes del checkpoint de 500 ms/64 puntos y no tener fila en `draft_strokes`. En un crash, esos trazos terminados pero no commiteados no son elementos confirmados ni drafts promovibles. El criterio "cero trazos confirmados perdidos" igual pasa, así que el spike no lo detecta. El `writeBarrier` del backup bloquea writer e importaciones/GC de assets sin política de quiesce o progreso; escribir durante el backup llena la cola y aplica backpressure al lápiz. No hay target de latencia de commit ni profundidad de cola.
-* **Recomendación:** Definir profundidad de cola y deadline de commit; o profundidad 1 con estado de guardado medido, o un ring/draft batch acotado que cubra cada trazo aceptado y se recupere. Para backup, quiescer el editor con progreso o snapshot sin bloquear al writer. Agregar kill test con varios trazos terminados en cola y trazos cortos, más un target de latencia de commit en §15.
+* **Affected Scope:** Phased Execution (lines 596–607); `AppContainer`/`OpenBookApplication` (lines 697, 699); Phase 2 (line 600); Phase 5 (line 604); target files (lines 721–724, 760); `PalmArbiterTest` (line 858); "cada fase compilable" (line 592).
+* **Discrepancy Description:** La Fase 1 `AppContainer` construye DB, asset store, PDF renderer, backup, settings y diagnóstico, que se crean en Fases 3/4/7; `OpenBookApplication` inicializa crash marker/logging (Fase 7). La Fase 2 exige `PalmArbiterTest`, pero `PalmArbiter` es `render.input` de la Fase 5. `domain/service` y `app/service` no están asignados a ninguna fase.
+* **Recommendation:** Mover el wiring de `AppContainer`/`OpenBookApplication` a la fase donde existen sus dependencias, o declarar stubs/interfaces en Fase 1; asignar cada archivo a una fase; mover `PalmArbiterTest` a Fase 5 o `PalmArbiter` a Fase 2; agregar `connectedDebugAndroidTest` donde el criterio de salida es instrumentado.
 
-### 3. El presupuesto de 72 MB y la cifra de 42 MB por página activa siguen sin ser ejecutables, y el recorte de memoria de Fase 0 no reduce memoria - Severity: Major
+### 4. El Verification Plan todavía mezcla 0A y 0B - Severity: Major
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §6 render y memoria (lines 238–270, table 261–268); Goal 2 (line 47); §13 memory (line 362); §15 pass criteria (line 394); §14 layers risk (line 374); Open Questions cut order (line 79); Alternatives 7 (line 434).
-* **Finding & Recommendation:** Las filas suman 68 MB (42 + 8 + 12 + 6) contra un total de 72 MB, lo que es aceptable como slack, pero la fila de 42 MB no está atada a dimensiones de página ni formato de píxel. El producto permite A4 o tamaños custom y fondos PDF de dimensiones arbitrarias; a 2x, tres bitmaps ARGB_8888 de A4 son ~41.4 MiB, así que 42 MB casi no tiene headroom. Una página custom más grande o un PDF con otra relación de aspecto excede el presupuesto en un documento válido. El tope tampoco tiene un dueño único: `PageRenderCache` se describe como LRU de 72 MB que "incluye PDF e imágenes", mientras `PdfBitmapCache` tiene cuota separada de 12 MB y las imágenes decodificadas un LRU de 6 MB. Un lector no puede saber si 72 es el tope global o solo el page cache (que totalizaría 90). No hay un `BitmapBudget` ni un coordinador de evicción compartido en §3 ni en el plan de archivos. Si la compuerta de 72 MB falla, el orden de recorte (rotación de lazo, rotación de texto, capas adicionales) no reduce los tres cachés full-page; la cantidad de capas no cambia el número de bitmaps de página. Las palancas efectivas —bajar zoom máximo, bajar render scale, menos cachés, tiling o un tope de tamaño de página— no están en el orden de recorte.
-* **Recomendación:** Declarar el tamaño de página de referencia y sus dimensiones (A4 a 2x = 1600×2263, ARGB_8888, ~13.8 MiB por caché), derivar el tope de página activa de un máximo de píxeles, y limitar dimensiones custom o adaptar el render scale. Agregar un `BitmapBudget` único o una regla explícita de evicción compartida que consulten todos los cachés, y publicar la suma de filas y el slack. Agregar "bajar zoom / bajar render scale / tope de tamaño de página" como recorte explícito de memoria en §15.
+* **Affected Scope:** Verification Plan (line 1352); §15 (lines 414–424); phase table 0A/0B (lines 598, 603); Phase 3/4 commands (lines 601–602).
+* **Discrepancy Description:** El split 0A/0B no se propagó al Verification Plan: sigue diciendo "Fase 0" y junta input/render, 1.000 trazos con kills, backup/restore y corpus hostil en una sola compuerta. 0A no puede correr DB/PDF/backup, y 0B va después de Fases 3–4. Las filas de Phase 3/4 listan `DatabaseTest`, `PdfRenderTest`, `BackupRestoreTest` y `CrashRecoveryTest` sin `connectedDebugAndroidTest`.
+* **Recommendation:** Partir el Verification Plan en 0A y 0B con comandos/artefactos exactos, referenciando §15; agregar `connectedDebugAndroidTest` a las compuertas; mantener 0A standalone.
 
-### 4. `RootInputGate` está colocado de forma inconsistente y su política global de routing no está definida - Severity: Major
+## Nits
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §7 "Compuerta raíz" (line 293); §2 architecture diagram (line 151); §3 `render.input` (line 185); detailed plan `RootInputGate.kt` (line 722) and `MainActivity.kt` (line 631); §14 palm-on-UI risk (line 379); `InputGateTest` (line 796).
-* **Finding & Recommendation:** El diagrama de arquitectura todavía pone `RootInputGate` dentro de `PageCanvasView`, mientras §7 y `MainActivity` lo ponen en la raíz de la actividad antes de Compose. Si el diagrama es autoritativo, la compuerta no ve la toolbar ni el panel de capas y el hallazgo de palma sobre la UI no está resuelto. En la raíz de la actividad, la compuerta se vuelve un chokepoint para todo el touch de la app; el documento no define cómo distingue un tap de dedo en un botón de un candidato a lápiz, cómo reenvía gestos Compose (scroll, pinch, drag, selección de texto), cómo maneja accesibilidad y gestos del sistema, ni cómo una instancia de `PalmArbiter` conserva contexto de página/editor para toques fuera del canvas. Una compuerta que descarta contactos "palma" puede romper el input normal de la UI; una que reenvía contactos ambiguos puede dejar que una palma active la toolbar. La compuerta está scopeada a toda la actividad, no solo al editor.
-* **Recomendación:** Elegir una sola colocación y hacer que diagrama, §7 y el plan de archivos coincidan. Scopear la compuerta a la superficie del editor, definir su política de hit-test/routing y el contexto del árbitro por superficie, y probar taps normales de dedo, gestos de dos dedos, diálogos y accesibilidad, no solo palma sobre toolbar. Si se mantiene una compuerta global de actividad, documentar su fallback y su máquina de estados; si no, un escudo de UI mientras hay un trazo o deshabilitar el chrome durante el trazo es la mitigación más simple.
+### 5. `Migrations.kt` conserva la política vieja "en escritura" - Severity: Nit
 
-### 5. El restore en staging es atómico en principio, pero el presupuesto de storage y el estado del marker están incompletos - Severity: Major
+* **Affected Scope:** `Migrations.kt` row (line 732); §5 Restore/Migraciones (lines 249, 251); §13 Rollout (line 389).
+* **Recommendation:** Cambiar la fila a "rechaza en cualquier modo (lectura y escritura), muestra el mensaje y no exporta", y referenciar §5.
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §5 "Restore" (line 230); §12 backup (line 354); §13 storage (line 363); §15 pass criteria (line 394); §14 restore risk (line 382); plan `BackupManager` (line 672), `BackupArchive` (line 674), `RestoreVerifier` (line 675).
-* **Finding & Recommendation:** El restore ahora verifica en staging, crea copia pre-restore, escribe `restore.marker`, mueve DB/assets actuales a `backup/`, mueve staging a su lugar y hace rollback desde la copia. Eso cierra el reemplazo in-place, pero el pico de storage ahora es extracción staging + copia pre-restore + datos actuales + ZIP entrante (y posiblemente una segunda copia si la copia pre-restore es separada de los datos actuales movidos). §13 todavía presupuesta solo "backup con espacio para payload más 10% y piso de 500 MB" y no exige chequeo de espacio libre antes del restore ni reserva para la copia de rollback. Un backup grande puede llenar el disco a mitad del restore, y el rollback no tiene lugar, dejando la instalación mixta que el fix quería evitar. `restore.marker` se escribe, pero el documento no dice que registre la fase (staging verificado / viejo movido / nuevo movido) ni que el marker y las entradas de directorio se hagan fsync; "completa o revierte" queda sub-especificado para un move multi-paso.
-* **Recomendación:** Agregar chequeo de espacio libre para restore (payload extraído + copia pre-restore + margen de seguridad), actualizar §13 storage y definir fases/rutas/fsync del marker. Agregar kill tests en cada move y un disk-full test a §15.
+### 6. `PdfCrop` tiene mapa de archivos y serialización inconsistentes - Severity: Nit
 
-### 6. El modelo de amenaza es una lista de categorías, no un modelo ejecutable, y el contenido restaurado de la DB no se valida - Severity: Major
+* **Affected Scope:** Appendix A.2 (lines 1042–1048, 1089); A.3 (line 1098); Appendix D (line 1313); target files (lines 715, 758).
+* **Recommendation:** Elegir un solo archivo por clase (`PdfCrop.kt` vs `Models.kt`; `Selection.kt` vs `Models.kt`); dejar `pageIndex` en un solo dueño (`CropRect` sin page index y owner); serializar `rotation` en el payload `pdf_crop`; test de restore/re-render.
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §13 "Seguridad" (line 364); §10 PDF pipeline (lines 330–335); §5 restore (line 230); §14 risks (lines 381–383); §15 Phase 0 (lines 386–394); plan `RestoreVerifier` (line 675), `PdfImportService` (line 690).
-* **Finding & Recommendation:** "Entradas no confiables" enumera máximo de páginas, dimensiones, píxeles de imagen, entradas/tamaño del ZIP, canonicalización y checksums, pero no da valores numéricos, punto de enforcement ni test de entrada hostil en Fase 0. Más importante: un backup se trata como hostil, pero la validación se detiene en el contenedor ZIP y los checksums; el contenido semántico de `library.db` no se valida. Un backup manipulado o corrupto con checksums válidos puede fijar una página de 100.000×100.000 mm, millones de elementos, payloads de puntos enormes, miles de capas o `background_crop` fuera de rango, y la app intentará abrirlo/renderizarlo. La DB es formato propio, pero el backup es compartible y explícitamente no confiable. La decisión de aislar MuPDF sigue como "se evalúa aislarlo en un proceso separado" sin dueño, criterio ni test de Fase 0; un crash nativo in-process puede matar la app con un PDF malformado.
-* **Recomendación:** Agregar topes numéricos (dimensiones/píxeles de página, elementos por página, capas por página, puntos por trazo, longitud de texto, tamaño total de assets) y una pasada de validación semántica sobre la DB restaurada antes del swap. Agregar un corpus hostil de PDF/ZIP y un native-crash test a Fase 0. O comprometerse con el aislamiento en proceso separado, o registrar el riesgo aceptado in-process con rationale y una garantía de pérdida acotada.
+### 7. El resumen de calibración no se une a las muestras ni separa protector - Severity: Nit
 
-### 7. El modelo de tres cachés corrige el orden de capas, pero deja indefinidos la opacidad y el costo de cambio de capa - Severity: Major
+* **Affected Scope:** `calibration`/`calibration_samples` (lines 224–225); Appendix A.2 `CalibrationRecord`/`CalibrationSample` (lines 1059–1069); §7 (line 310); `CalibrationService` (line 724).
+* **Recommendation:** Agregar clave/FK de sesión (o usar `calibration.id` como session id) e indexar stats por `(ContactClass, protector)` o calcularlas desde las muestras; test con ambas condiciones de protector y solapamiento.
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** §6 render caches (lines 238–245); Goal 4 (line 49); §4 `layers.opacity` (line 204); §14 layers risk (line 374); §15 render test (line 391); plan `PageRenderer` (line 699), `PageRenderCache` (line 700), `UnderlayRenderer` (line 701).
-* **Finding & Recommendation:** `below` y `above` son compuestos de varias capas, así que una capa con opacidad <1 no se puede group-componer a esa opacidad sin un buffer por capa; aplicar alpha por elemento cambia el comportamiento de superposición (los trazos superpuestos se oscurecen), y aplicar opacidad al compuesto final la aplica a todas las capas. El documento dice que los cambios de opacidad reconstruyen los cachés afectados, pero no define la semántica. Por separado, cambiar la capa activa reconstruye `below` y `above` —dos recomposiciones full-page a 2x—; con 10.000 trazos y un PDF esto puede ser un freeze visible, y §15 no tiene criterio de latencia de cambio de capa. El hallazgo previo de Zoom Out pedía intercambiar la fuente activa sin reconstruir; el fix no lo hizo. La topología de tres cachés también está fijada antes del spike, así que una línea base más simple de un solo compuesto no se mide.
-* **Recomendación:** Definir la semántica de opacidad de capa (buffer por capa, aproximación por elemento documentada, u opacidad limitada a la capa activa) y agregar un budget/test de latencia de cambio de capa a Fase 0. Hacer que el prototipo compare el modelo de tres cachés con la línea base correcta más simple; si el rebuild es demasiado lento, usar una display list por capa o un buffer temporal solo para la capa cambiada.
+### 8. El modo sin rechazo sigue siendo un "o" sin regla para el chrome - Severity: Nit
 
-### 8. El alcance completo de v1 sigue sin vertical slice y el orden de recorte es reactivo - Severity: Major
+* **Affected Scope:** §7 (lines 308, 316); Appendix B.4 (line 1210); `InputGateTest` (line 869).
+* **Recommendation:** Elegir canvas-only (recomendado) y declarar que los taps del chrome pasan en modo guante; agregar caso de `InputGateTest` para tap de toolbar en modo guante y dibujo de un dedo en canvas; eliminar el "o".
 
-* **Reviewer Lens:** `egm-zoom-out`
-* **Affected Scope:** Goals (lines 46–55); Risks (line 384); Open Questions cut order (line 79); Detailed Implementation Plan (line 562 and file tables); Alternatives 20 (line 512).
-* **Finding & Recommendation:** v1 sigue siendo el producto completo: cinco capas, lazo con mover/escalar/rotar/duplicar, texto, imágenes, figuras, recortes PDF, cinta con centinela, backup/restore, diagnóstico, calibración, UI bilingüe, ~140 archivos. El Major 2 de Zoom Out pedía un vertical slice explícito y un orden de recorte contractual; el documento todavía trata el recorte como contingencia reactiva después de un spike fallido, y la única admisión es "La scope es grande para un maintainer". La construcción del alcance completo antes de la compuerta de Fase 0 (hallazgo 1) agrava el riesgo. El documento no declara el supuesto de tiempo/personal que hace viable el alcance completo.
-* **Recomendación:** O definir un vertical slice de v1 (bolígrafo, resaltador, borrador, undo, cinta, una capa, fondos PDF, exportación PNG/PDF, backup, calibración) y mover capas/texto/figuras/imágenes/rotación de lazo a v1.1, o aceptar explícitamente el alcance completo con un supuesto de staffing/tiempo y convertir el orden de recorte en parte del contrato de release, con feature flags o un build variant para que el recorte no sea una reescritura.
+## Notes
 
-## Synthesis Notes
-
-- El Blocker 1 es el mismo de la Etapa 5: el documento agregó la compuerta de Fase 0 pero no cambió el orden de implementación.
-- Las mitigaciones de las Etapas 5–7 mejoraron el documento, pero varias quedaron incompletas: el presupuesto de memoria, `RootInputGate`, el restore y el modelo de amenaza.
-- La corrección de orden de capas introdujo dos preguntas nuevas: semántica de opacidad y costo de cambio de capa.
-- El alcance completo sigue siendo el riesgo de producto dominante; el orden de recorte actual no reduce los cachés de página.
+- No new Blocker. The 0A/0B split, domain `PdfCrop`, 92 MB budget, asset pinning, highlighter separation, NFR/ToC, sentinel velocity, backup write rejection and Release Contract landed.
+- The remaining Majors are side effects of fixes: highlighter cache ownership, asset tombstone, phase wiring, and Verification Plan split.
+- Phase 0A/0B is now structurally present; the Verification Plan still needs to reflect it.

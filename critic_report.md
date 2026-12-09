@@ -1,6 +1,7 @@
 # Goldfish Review Report
 
-**Target:** `docs/designs/openbook.md` (`FeatureRange 1..539`, Stage 7 Critic Review)
+**Target:** `docs/designs/openbook.md` (`FeatureRange 1..576`, second review pass, Stage 7 Critic Review)
+**Verdict:** 2 Blockers and 11 Majors remain. The Alternatives Rule is substantively met; settled items are not reopened.
 
 ## Reviewer Status
 
@@ -10,104 +11,156 @@
 | `egm-structural` | completed |
 | `egm-style` | completed |
 
-## Prioritized Findings (Blockers -> Major -> Nits)
+## Blockers
 
-### 1. Alternatives Rule incumplida - Severity: Blocker
+### 1. La garantía de durabilidad no se sostiene con `synchronous=NORMAL` - Severity: Blocker
 
-* **Reviewer Lens:** `egm-design` + `egm-structural` + `egm-style` (hallazgos fusionados)
-* **Affected Scope:** `## Alternatives Considered` (lines 367–499); entradas 1–6 y 20 (lines 373, 379, 385, 391, 397, 403, 487)
-* **Discrepancy Description:** Siete rechazos se justifican como "Rechazada por el autor: ..." sin enlace a issue, discusión o PR, y la entrada 20 no ofrece trade-off, solo la preferencia de conservar cinco capas. La Alternatives Rule del estándar exige trade-offs técnicos o de alcance concretos y prohíbe atribuir un rechazo a un maintainer sin evidencia. La justificación de Pdfium además dice que el usuario "tendría que aceptar una licencia permisiva en lugar de AGPL", lo cual es técnicamente confuso: Apache-2.0 es compatible con un proyecto AGPL; el trade-off real es tamaño de APK, empaquetado nativo, mantenimiento y calidad de render. La frase "mejor compatibilidad y calidad" de MuPDF no tiene baseline, métrica, corpus ni evidencia y se usa para sostener dos rechazos.
-* **Rationale & Recommendation:** Reescribir cada rechazo con un trade-off técnico o de alcance concreto y medible, o enlazar la decisión al issue/PR correspondiente. Corregir la justificación de Pdfium. Para las alternativas de UI, citar el prototipo/medición o el riesgo aceptado. Agregar un trade-off real a la entrada 20. Para MuPDF, nombrar el baseline y los criterios (fallos por N PDFs de fixture, diff visual, lista de features no soportadas) y marcarlos pendientes de la Fase 0, o reducir el claim a "compatibilidad/calidad a verificar".
+* **Reviewer Lens:** `egm-design`
+* **Affected Scope:** Goal 7 (line 56); §4 (lines 230–232); §5 (lines 238–239); §13 (line 375); §14 (line 390); §15 (line 411); `TransactionCommandExecutor`; `draft_strokes`.
+* **Discrepancy Description:** §5 define "trazo confirmado" como la transacción SQLite que inserta el elemento y promete que ningún trazo confirmado se pierde. §4 elige `synchronous=NORMAL` y reconoce que un corte de energía puede perder la última transacción. Ambas cosas no pueden ser verdaderas: el commit que define "confirmado" no es durable ante power loss. El criterio de Fase 0 "cero trazos confirmados perdidos" se prueba con kill del proceso, no con corte de energía, y la decisión `NORMAL` vs `FULL` queda abierta sin condicionar la garantía. El mismo SLO p95 50 ms se aplica a un writer único que comparte drafts input-blocking y promociones.
+* **Rationale & Recommendation:** Separar las garantías por modelo de fallo: (a) muerte de proceso: `NORMAL`, ningún confirmado perdido; (b) power loss: `FULL` con presupuesto medido, o declarar explícitamente que se puede perder la última transacción y retirar la garantía absoluta. Agregar un test de power loss/hard reset a Fase 0 o marcarlo fuera de alcance. Definir dos carriles —draft primero, promociones en lote acotado—, dos SLO (`draftCommitDeadlineMs`, `elementDrainTarget`), tamaño máximo de transacción y comportamiento con cola llena; test con 64 elementos y escritura continua.
 
-### 2. "Confirmado" no está definido y Goal 7 contradice §5 - Severity: Blocker
+### 2. La métrica de palma no es evaluable y el registro de calibración no puede decidir el solapamiento - Severity: Blocker
 
-* **Reviewer Lens:** `egm-design` + `egm-style`
-* **Affected Scope:** Goals #7 (line 35); §5 "Commit por trazo" (line 208); §5 "Recuperación" (line 210); §8 (line 271); CUJ 6 (line 100); §12 Diagnóstico (line 329); §15 (line 365)
-* **Discrepancy Description:** "Confirmado" se usa como estado técnico que sostiene la garantía de durabilidad, pero nunca se define. Goal 7 exige que cada trazo terminado se confirme antes de aceptar el siguiente; §5 permite aceptar el siguiente trazo cuando el writer confirmó el anterior **o cuando la cola tiene espacio**, es decir, antes del commit. Un trazo aceptado pero no commiteado que se pierde en un crash es un defecto o un comportamiento esperado según la definición que falta. "Cero trazos confirmados perdidos" y la "definición escrita de trazo perdido" no se pueden evaluar.
-* **Rationale & Recommendation:** Definir "trazo confirmado" una sola vez (por ejemplo, transacción SQLite commiteada) y reconciliar Goal 7 con la regla de cola. Elegir y documentar una garantía única: (a) commit antes de aceptar el siguiente, con presupuesto de latencia y backpressure acotado; o (b) "no se pierde ningún trazo confirmado; como máximo el último trazo no confirmado se recupera desde `draft_strokes`, posiblemente parcial". Ajustar recovery, Goal 7, CUJ 6 y el criterio del spike. Agregar un test de kill con trazos en cola y drafts parciales.
+* **Reviewer Lens:** `egm-design`
+* **Affected Scope:** Goal 6 (line 55); §4 `calibration` (line 219); §7 (lines 301–305); §15 (lines 405–411); `CalibrationRecord`/`CalibrationService`.
+* **Discrepancy Description:** "Marca de palma = trazo confirmado cuyo contacto de origen fue clasificado como palma" se contradice con las reglas del árbitro: un contacto clasificado como palma es inerte y no produce trazo. Los únicos trazos de palma reales son falsos aceptados, es decir, contactos clasificados como lápiz o ambiguos. El protocolo dice que registra falsos aceptados, pero la definición usa la etiqueta del árbitro, no el ground truth. Además, la tasa "<1 marca por 10 minutos" se mide en una sola sesión de 10 minutos; con 0 marcas no se establece la tasa, y los 300 intentos/condición son para el 99% de primer contacto, no para la tasa temporal. `calibration` guarda un solo `min/mediana/p95/max` de una muestra mixta (punta, dedo, palma, con/sin protector), así que no puede almacenar las dos distribuciones que la decisión de solapamiento necesita.
+* **Rationale & Recommendation:** Definir "marca de palma" como trazo confirmado cuyo contacto de origen tiene etiqueta ground-truth palma (falso aceptado), con denominador de minutos de escritura activa; guardar la etiqueta por contacto o por sesión. Fijar muestra y agregación para la tasa temporal (varias sesiones o al menos 60–120 minutos, con intervalo o cota superior) y para el 99% indicar el límite de confianza (por ejemplo, cero fallos en 300 para un lower bound cercano a 99%). Cambiar `calibration`/`CalibrationRecord` a estadísticas por clase (punta, dedo, palma, protector on/off), con conteos y percentiles, o a una tabla de muestras; agregar tests con distribuciones multimodales.
 
-### 3. "Journal" designa mecanismos que no existen en la arquitectura - Severity: Blocker
+## Majors
+
+### 3. El draft-first no define identidad ni orden durable para drafts y centinela - Severity: Major
+
+* **Reviewer Lens:** `egm-design` + `egm-style` (hallazgos fusionados)
+* **Affected Scope:** §4 `draft_strokes` (line 218); §5 (lines 238–240); §6 (line 257); §9 (lines 333–336); CUJ 2 (line 97); `PageAppendPolicy`.
+* **Discrepancy Description:** `draft_strokes` no tiene `created_at`, `sequence`, `position` ni `transform`; `updated_at` se reescribe en cada checkpoint de 500 ms/64 puntos, así que no sirve para ordenar; `meta.last_commit_seq` es global y no por draft. El aviso de recuperación promete "secuencia y timestamp" sin una fuente concreta. Con varios drafts, la recuperación no puede restaurar el orden de dibujo ni asignar `elements.position` sin chocar con `UNIQUE(page_id, layer_id, position)`; un draft anterior promovido al final queda por encima de elementos confirmados posteriores. La centinela no es una fila de `pages`: el primer trazo necesita crear page/layer antes de escribir el draft, y la promoción es un comando deshacible sin semántica definida para el undo con contenido. §6 línea 257 todavía dice que al levantar el lápiz el trazo "se confirma en la base", contra §5.
+* **Rationale & Recommendation:** Agregar `created_at`/`sequence` monotónica y `position`/`transform` a `draft_strokes`, o una tabla de orden; promover en ese orden y asignar posiciones atómicamente. Promover la centinela de forma síncrona antes del primer draft/checkpoint; una vez con contenido, la promoción no se puede deshacer o su undo arrastra el contenido con confirmación. Corregir §6: al pen-up el trazo pasa a `active` como pendiente y se escribe el draft; se confirma cuando commitea `AddElement`. Tests: kill con múltiples drafts y elementos confirmados posteriores; primer trazo en centinela; undo de promoción.
+
+### 4. `RootInputGate` no tiene política por superficie ni bypass de accesibilidad - Severity: Major
+
+* **Reviewer Lens:** `egm-design` + `egm-style` (hallazgos fusionados; parcialmente abierto desde la Etapa 5)
+* **Affected Scope:** §7 (lines 290–307); §11 (line 362); Goal 9 (line 58); `RootInputGate`/`PalmArbiter`; `InputGateTest`.
+* **Discrepancy Description:** La colocación en la raíz es consistente, pero el mismo `PalmArbiter` para chrome y canvas no distingue un tap pequeño de dedo en un botón de un candidato a lápiz. TalkBack/switch access envían contactos pequeños que se mueven; el árbitro puede clasificarlos como lápiz o ambiguos y enviarlos al canvas o descartarlos, rompiendo la meta de accesibilidad. Tampoco se define el pass-through de scroll Compose, dos dedos, gestos del sistema ni la barra de herramientas. Con el rechazo apagado, "un contacto dibuja, dos navegan" es global si la compuerta es global: un tap de dedo en un botón dibujaría en lugar de activarlo.
+* **Rationale & Recommendation:** Routing surface-first: hit-test de chrome vs canvas; en chrome, pass-through de taps pequeños/cortos y rechazo solo de contactos grandes/ambiguos o con trazo activo; en canvas, reglas de palma. Bypass explícito cuando `AccessibilityManager.isTouchExplorationEnabled` o switch access está activo, y pass-through de gestos del sistema. Limitar el modo sin rechazo al canvas o definir cómo se opera el chrome en guante. Tests: TalkBack, tap de dedo en toolbar, dos dedos en Library y toggle off.
+
+### 5. `PdfCropElement`/`ImageElement` sigue ambiguo y `domain` filtra `PdfCrop` - Severity: Major
+
+* **Reviewer Lens:** `egm-design` (hallazgo previo que no aterrizó)
+* **Affected Scope:** §2 (line 181); §3 (lines 185, 197); §4 (line 227); §10 (line 347); CUJ 3 (line 103); Appendix A.2 (line 1030).
+* **Discrepancy Description:** §2 declara `domain` puro, pero `domain.model` contiene `PdfCropElement`/`PageBackground.crop` y el tipo `PdfCrop` vive en `pdf/`, así que `domain.model` depende del paquete MuPDF. §10 y CUJ 3 dicen que el recorte se guarda como `ImageElement` con asset, pageIndex y rectángulo, pero `ImageElement` no tiene pageIndex y el tipo con pageIndex/crop es `PdfCropElement`; el esquema y los payloads JSON distinguen `image` y `pdf_crop`.
+* **Rationale & Recommendation:** Mover `PdfCrop` —o un `CropRect` de dominio— a `domain.model` y hacer que `pdf` lo consuma; el dominio no debe importar MuPDF. Elegir `PdfCropElement` de forma consistente para recortes PDF, quitar `ImageElement` de §10/CUJ 3 y definir el payload `pdf_crop` y el re-render de exportación. Test: el crop sobrevive backup/restore y se re-renderiza a resolución de exportación.
+
+### 6. El presupuesto de render no cubre export, thumbnails ni reconstrucción de cachés - Severity: Major
+
+* **Reviewer Lens:** `egm-design`
+* **Affected Scope:** Goal 2 (line 51); §6 (lines 257, 265, 282); §13 (lines 375–376); §15 (lines 406–411); `PageRenderCache`/`BitmapBudget`/`PngExporter`/`PageThumbnailRenderer`.
+* **Discrepancy Description:** Los 72 MB se definen como "bitmaps de contenido" y el criterio de Fase 0 es "pico de 72 MB de bitmaps de contenido (no PSS)", pero Goal 2 los llama "bitmaps residentes". No incluyen el bitmap de exportación a 200 DPI (A4 ≈15.5 MB ARGB), las miniaturas de biblioteca/gestor, el crop PDF a 2x ni la memoria transitoria de reconstrucción de cachés; el slack de 4 MB no alcanza. `BitmapBudget` no define cómo reserva/libera una exportación. Al cambiar de capa activa, visibilidad u orden se reconstruyen `below`/`above`; con 10.000 trazos/5 capas/PDF eso puede exceder 8 ms de `onDraw` y 16.6 ms de frame, y la Fase 0 no mide ese caso. Los criterios "export/restore dentro de presupuesto" de §15 no tienen números en §13.
+* **Rationale & Recommendation:** Definir un presupuesto de pico de proceso —contenido más transitorios de export/thumbnail— y la política de `BitmapBudget` para export; agregar p95 de export y restore a §13 para que la compuerta sea evaluable. Fijar un SLO de reconstrucción de caché (p95) y una estrategia progresiva/tiled/async con placeholder; agregar al spike un test de cambio de capa/visibilidad/orden con 10.000 trazos/5 capas/PDF. Aclarar si "no PSS" es un criterio duro o una métrica separada.
+
+### 7. El ciclo de vida de assets no cubre fondos PDF, undo ni borrado de páginas - Severity: Major
+
+* **Reviewer Lens:** `egm-design`
+* **Affected Scope:** §3 `data.asset` (line 191); §4 `pages`/`assets`/`asset_refs` (lines 213, 216–217); §5 backup/restore (lines 241–242); §8 `CommandStack` (line 311); §9 borrado de páginas (line 338); Appendix A.1 (lines 905, 943).
+* **Discrepancy Description:** El esquema tiene dos fuentes de referencia de assets y no define la invariante: `pages.background_asset_id` es una FK directa a `assets` con `ON DELETE SET NULL`, mientras que `asset_refs` es la tabla que `AssetStore` usa para GC. Si el fondo PDF no se registra en `asset_refs`, el GC puede borrar el asset y la FK pone el fondo en `NULL`; si se registra, al borrar la página queda una referencia huérfana porque `asset_refs` no tiene FK al owner ni regla de limpieza. El undo de 50 pasos puede contener un `DeletePage`/`DeleteLayer` con imágenes; el borrado en cascada elimina los `asset_refs` y el GC puede borrar el asset, dejando el undo roto o un elemento sin imagen. El presupuesto de undo de 8–16 MB no contempla el payload de una página completa.
+* **Rationale & Recommendation:** Definir un único contrato de referencias: `asset_refs` para todos los assets —incluido el fondo de página— con actualización transaccional al crear/borrar el owner, o derivar las raíces del GC de todas las FKs/payloads y del undo. Pinnear los assets referenciados por el undo/redo y los drafts activos, o usar soft delete/tombstone y purgar después del horizonte de undo. Definir el payload de undo para páginas/capas y su presupuesto; tests: fondo PDF, borrar página, GC, undo; borrar imagen, GC, undo.
+
+### 8. El resaltador `multiply` no se puede componer en `active` sin `saveLayer` - Severity: Major
+
+* **Reviewer Lens:** `egm-design`
+* **Affected Scope:** §6 (line 263); §8 (line 316); Appendix A.3 (line 1034); `InkRenderer`/`PageRenderCache`/`PngExporter`.
+* **Discrepancy Description:** El estilo del resaltador es `blend:"multiply"` con alpha 128, pero `active` es un caché transparente de la capa activa y se dibuja sobre `below`. Dibujar un trazo multiply sobre un bitmap transparente no multiplica contra el PDF/fondo: el primer trazo se guarda como alpha normal y, al componer `active` sobre `below` con `src_over`, el resultado no es multiply. El documento dice "blend directo sobre el caché correspondiente" y evita `saveLayer`, pero no define qué caché contiene el backdrop ni cómo se preserva el blend en el trazo vivo y en la exportación; pantalla y PNG/PDF pueden divergir.
+* **Rationale & Recommendation:** Definir el camino de composición del resaltador: dibujarlo después de `below`/`active` en una capa multiply separada —permitir `saveLayer` solo para lotes de resaltador con presupuesto—, pre-componerlo con `below` al reconstruir, o cambiar el estilo a alpha-only y documentar el cambio visual. Agregar un golden test de resaltador sobre texto PDF, en pantalla y export, y verificar que el blend sea el mismo.
+
+### 9. La política de esquema nuevo se contradice y atribuye a la app vieja una acción imposible - Severity: Major
 
 * **Reviewer Lens:** `egm-style`
-* **Affected Scope:** Overview (line 15); The Problem (line 25); Goal 7 (line 35); CUJ 1 (line 70); §1 (line 109); Alternatives #3 (lines 381–385); Risks (line 349)
-* **Discrepancy Description:** "Journal de operaciones" y "journal reproducible" se presentan como una decisión de diseño y prometen que "el journal confirma cada trazo". La arquitectura no tiene un journal: usa SQLite WAL, un `CommandStack` en memoria de 50 pasos y `draft_strokes`. La alternativa 3 rechaza explícitamente un journal append-only como modelo de persistencia. Un lector nuevo no puede saber si la durabilidad viene del WAL, de los drafts o de un log de operaciones que todavía hay que construir. Se confirma el hallazgo de la Etapa 6.
-* **Rationale & Recommendation:** Reemplazar el término por los mecanismos precisos: "transacción SQLite por trazo", "WAL" y "checkpoint de draft". Definir recovery como "promover o descartar drafts sobre elementos confirmados". Si realmente se requiere replay de operaciones, agregar una tabla `operations` con secuencia, tipo/payload, payload inverso y compactación, y versionarla con el esquema; si no, eliminar las promesas de journal del overview y los goals.
+* **Affected Scope:** §5 Restore (line 242); §5 Migraciones (line 244); §13 Rollout/rollback (line 379).
+* **Discrepancy Description:** Restore dice que la app vieja "no abre un esquema nuevo en solo lectura sin capa de compatibilidad"; Migraciones dice que lo "rechaza ... en escritura", lo que deja abierta la lectura. Ambas le atribuyen a la app vieja "ofrecer exportar desde la versión nueva", pero si no puede abrir el esquema nuevo, no puede exportarlo; solo puede indicar al usuario que abra la versión nueva.
+* **Rationale & Recommendation:** Consolidar en un solo párrafo canónico: la app vieja rechaza el esquema nuevo en cualquier modo, muestra un mensaje que dirige a la versión nueva o a un backup compatible, y no ejecuta la exportación. Referenciarlo desde Rollout y borrar las repeticiones.
 
-### 4. El render de dos bitmaps rompe el orden de capas al editar una capa intermedia - Severity: Blocker
+### 10. El puntero de NFR enumera categorías que §13 no contiene - Severity: Major
 
-* **Reviewer Lens:** `egm-design`
-* **Affected Scope:** §6 (lines 215–237, especially 219–225); §3 (line 166); Goal 4 (line 32); CUJ 4 (lines 84–88)
-* **Discrepancy Description:** El modelo define `underlay` = fondo más **todas las capas inactivas visibles** compuestas, y `active cache` = elementos de la capa activa. Al dibujar, el active cache queda siempre por encima del underlay. Si el usuario elige una capa intermedia (por ejemplo, L3 de L1..L5), las capas superiores L4/L5 quedan dentro del underlay y se dibujan **debajo** de L3: se rompe el orden de capas, que es un requisito explícito. No hay un underlay "debajo de la activa" y otro "encima de la activa", ni una restricción de que la capa activa sea la superior. Corregirlo con dos underlays cambia el presupuesto de memoria.
-* **Rationale & Recommendation:** Definir la composición para capas arbitrarias: caché debajo de la activa, caché de la activa y caché encima; o aplanar todas las capas al confirmar y mantener solo la activa separada para edición. Actualizar el presupuesto de memoria y agregar un test de edición de una capa intermedia con verificación visual y de exportación.
+* **Reviewer Lens:** `egm-style`
+* **Affected Scope:** `## Non-Functional Requirements` (line 549); §13 (lines 373–381); §1 Licencia (line 132); §11 Accesibilidad (line 362).
+* **Discrepancy Description:** El puntero declara canónicos los NFR "del Technical Plan §13: rendimiento, memoria, almacenamiento, privacidad, licencia, compatibilidad, accesibilidad y testing". §13 solo contiene Rendimiento, Memoria, Almacenamiento, Seguridad, Rollout/rollback, Compatibilidad y Testing; "licencia" está en §1, "accesibilidad" en §11, y privacidad es un subpunto de Seguridad. El lector que sigue la fuente única no encuentra esas categorías.
+* **Rationale & Recommendation:** Agregar los NFR faltantes a §13 (Licencia, Accesibilidad, Privacidad como bullet) o listar solo las categorías que §13 realmente tiene y enlazar las demás. Preferir agregarlos a §13 porque se declara canónico.
 
-### 5. Presupuesto de memoria y criterios de rendimiento no verificables - Severity: Blocker
+### 11. La promoción de la centinela depende de "velocidad es baja" sin umbral - Severity: Major
 
-* **Reviewer Lens:** `egm-design` + `egm-style`
-* **Affected Scope:** Goal 2 (line 30); §6 (lines 233–248); §13 (lines 335–336); `## Non-Functional Requirements` (line 505); §15 (lines 362–365); Alternatives 7/8
-* **Discrepancy Description:** Las filas de la tabla suman 16 + 12 + 24 + 8 = 60 MB, pero la fila "Total de bitmaps de contenido" declara 48 MB. §13 dice "48 MB de bitmaps de contenido, 24 MB de PDF", lo que implicaría 72 MB si el PDF es adicional, o un total de 48 que no incluye el PDF. Los 16 MB de underlay + active cache no alcanzan con la estrategia de zoom: una A4 a 2x (aproximadamente 1600x2263 px) ocupa unos 13.8 MiB por bitmap ARGB; dos bitmaps son unos 27.6 MiB, sin vecinos, PDF, imágenes, undo, exportación ni restore. Los objetivos de rendimiento se presentan como medibles pero no están definidos operacionalmente: "arranque en frío <1 s" (¿hasta primer frame o `fully drawn`?), "biblioteca <1.5 s" (¿con cuántos cuadernos?), "primera página <500 ms" (¿tap a commit o a frame?), "dibujo de página <8 ms" (¿`onDraw`, stroke-to-photon o render de página?), "primer PDF <1 s" (¿1 página o 100?), y 60 fps (¿percentil? ¿con qué fixture?). El spike no mide cold start, scroll ni picos de exportación/restore.
-* **Rationale & Recommendation:** Unificar un presupuesto de pico concurrente con dimensiones por zoom, incluyendo PDF, undo, export y restore. Definir cada métrica con evento de inicio/fin, herramienta, percentil, estado del dispositivo y fixture. Agregar cold start, scroll y export/restore al spike. Si 48 MB es un límite duro, cambiar la arquitectura de render antes de aprobar: tiling de página, underlay a 1x con active cache a 2x, o límite de zoom. Publicar un solo número: 48 MB totales incluyendo PDF, o 48 MB de contenido + 24 MB de PDF = 72 MB de pico.
+* **Reviewer Lens:** `egm-style`
+* **Affected Scope:** §9 (lines 333–334); §15 (line 411); Appendix A.5 (line 1056).
+* **Discrepancy Description:** La regla tiene tres condiciones numéricas (50% visible, 300 ms de dwell, 500 ms de debounce) y una cualitativa: "la velocidad es baja". No hay umbral de velocidad ni en §9 ni en la tabla de constantes; `PageAppendPolicyTest` y la compuerta de Fase 0 no pueden distinguir un scroll deliberado de un fling. La misma vaguedad aparece en "un arrastre rápido no promueve".
+* **Rationale & Recommendation:** Fijar un umbral numérico (por ejemplo, una fracción de `ViewConfiguration.getScaledMinimumFlingVelocity()`) o eliminar la condición de velocidad si el fin de gesto + 50% + 300 ms ya definen "deliberado". Agregar el valor a Appendix A.5 y al test.
 
-### 6. Los criterios de palma no son medibles y la garantía "nunca" no está respaldada - Severity: Major
+### 12. "Se reprograma si el usuario intenta escribir" no tiene sujeto claro - Severity: Major
 
-* **Reviewer Lens:** `egm-design` + `egm-style`
-* **Affected Scope:** Goal 6 (line 34); Open Questions (line 60); §7 (lines 252–267); §15 (lines 361–365)
-* **Discrepancy Description:** "Al menos 99% de los intentos de lápiz empiezan al primer contacto" no define "intento", "primer contacto" ni muestra/intervalo de confianza; "menos de una marca de palma cada 10 minutos" no se puede estimar con 60 segundos de escritura ni con el registro de calibración, que guarda agregados y decisiones pero no la etiqueta de ground truth de cada contacto; "sin latencia agregada" no define baseline ni método. La ventana de clasificación "corta de movimiento y tamaño" antes de comprometer el contacto agrega latencia al inicio del trazo salvo que se retro-dibuje desde el punto de bajada, y no se especifica la ventana ni el backfill. La frase "una palma que llega primero nunca bloquea un lápiz que llega después" es una garantía absoluta sobre una heurística que el propio documento llama no medida. Los criterios de pase del spike omiten los objetivos 99%/10 min y solo piden "una decisión explícita sobre palma".
-* **Rationale & Recommendation:** Definir un protocolo etiquetado (solo lápiz, solo palma, mixto, borde, con/sin protector), tamaño de muestra y confianza para 99%, cálculo de falsos aceptados/rechazados y latencia de inicio; agregar estos criterios a la compuerta de Fase 0. Especificar la ventana de clasificación y cómo se pinta el trazo desde `ACTION_DOWN` para no violar el objetivo de latencia; definir el trazo provisional, su descarte y su undo. Reformular "nunca" como intención de diseño y medir la tasa de no bloqueo.
+* **Reviewer Lens:** `egm-style`
+* **Affected Scope:** §5 Backup (line 241).
+* **Discrepancy Description:** Durante el backup el editor "queda en solo lectura ... y se reprograma si el usuario intenta escribir". No está claro qué se reprograma: el backup (que se postergaría indefinidamente), la escritura (que no tiene cola definida) o el editor. Cada opción produce una UX y un test distintos.
+* **Rationale & Recommendation:** Elegir un comportamiento explícito, por ejemplo "el editor rechaza la escritura y muestra 'backup en curso'; al terminar vuelve a editable", o definir una cola de entrada con su límite y agregar el test correspondiente.
 
-### 7. `PalmArbiter` no puede proteger la toolbar ni el resto de la UI Compose - Severity: Major
-
-* **Reviewer Lens:** `egm-design`
-* **Affected Scope:** §2 (lines 126–135); §7 (line 261); §11 (lines 314–317)
-* **Discrepancy Description:** `PalmArbiter` vive dentro de `PageCanvasView`, que solo recibe los `MotionEvent` que el hit-testing de Android le entrega. La barra de herramientas, el panel de capas y los diálogos son Compose, fuera de esa View. Una palma que toca esos controles no pasa por el árbitro y puede activar botones, cambiar herramienta o borrar. La afirmación "los contactos rechazados no pueden tocar la barra de herramientas ni activar botones" no se sostiene con la arquitectura descrita. Una palma que baja sobre un botón antes de que llegue el lápiz se procesa como un toque normal.
-* **Rationale & Recommendation:** Agregar una compuerta de input a nivel raíz/ventana (por ejemplo, `dispatchTouchEvent` en el contenedor raíz o un `pointerInput` raíz en Compose) que clasifique todos los contactos antes de despacharlos a Compose o al canvas, con una política de "pen down bloquea UI" y re-despacho seguro; o recortar la afirmación y aceptar el riesgo. Probar palma sobre toolbar y panel de capas en el spike.
-
-### 8. Backup/restore no es consistente ni atómico, y el rollback no está cerrado - Severity: Major
-
-* **Reviewer Lens:** `egm-design`
-* **Affected Scope:** §5 (line 211); §12 (line 328); §13 (line 339); NFR (line 507)
-* **Discrepancy Description:** El backup pausa al writer de SQLite y ejecuta `wal_checkpoint(FULL)`, pero no define una barrera para las escrituras de `AssetStore` (importaciones concurrentes de PDF/imágenes) ni verifica que todo `asset_refs` tenga su asset completo. Si la escritura de assets no es atómica o no se quiesce, el ZIP puede contener un asset a medio copiar o una fila que lo referencia. La restauración verifica manifiesto y checksums en un directorio temporal, pero luego cierra la base y reemplaza los archivos in situ sin swap atómico ni rollback; un fallo de I/O o un crash deja una instalación mixta. Tampoco se manejan `library.db-wal`/`-shm` ni los assets viejos que no están en el backup. El dry-run valida el archivo, no la transacción de restore. §5 dice que una app vieja ofrece "solo lectura" de un esquema nuevo, lo que no es posible sin una capa de compatibilidad y contradice "no se promete downgrade de APK".
-* **Rationale & Recommendation:** Quiescer DB y assets o tomar un snapshot con write barrier; verificar integridad referencial y checksums antes de finalizar el backup. Restaurar en staging con swap atómico, copia pre-restore y marcador de recuperación al arrancar. Aclarar que el downgrade requiere restore de un backup compatible. Probar kill en cada fase de backup y restore.
-
-### 9. Falta modelo de amenaza para entradas no confiables - Severity: Major
-
-* **Reviewer Lens:** `egm-design`
-* **Affected Scope:** §10 (lines 304–309); §12 (line 328); §13 (line 338); §14 (line 354)
-* **Discrepancy Description:** La sección de seguridad solo cubre "sin red, sin secretos, archivos privados"; no hay modelo de amenaza para PDFs, imágenes y backups `.openbook` no confiables. MuPDF es un parser nativo expuesto a entradas arbitrarias; un PDF malformado puede provocar un crash nativo que no se captura como excepción Java, y la explotación es un riesgo adicional. Páginas con dimensiones enormes o contenido comprimido pueden agotar memoria o almacenamiento. La restauración de un ZIP no menciona canonicalización de rutas (zip-slip), límites de tamaño descomprimido/número de entradas ni una allowlist de `library.db` y `assets/`; los checksums no evitan zip-slip. Tampoco se especifica cifrado del backup: si se comparte, expone todas las notas.
-* **Rationale & Recommendation:** Agregar límites de entrada (páginas, dimensiones máximas de página, píxeles de imagen, tamaño/número de entradas del ZIP), decodificación con bounds primero, canonicalización y allowlist de rutas, verificación de tamaño/checksums antes de extraer, y considerar aislar el parseo de PDF en un proceso separado para contener crashes nativos. Documentar explícitamente el riesgo aceptado de backups sin cifrar.
-
-### 10. Los requisitos no funcionales están duplicados y mal jerarquizados - Severity: Major
-
-* **Reviewer Lens:** `egm-structural` + `egm-style` (hallazgos fusionados)
-* **Affected Scope:** `### 13. Requisitos no funcionales` (lines 333–341); `## Non-Functional Requirements` (lines 501–514); `### Additional Resources` (line 516); `### Future Improvements` (line 526)
-* **Discrepancy Description:** Los mismos criterios normativos se declaran dos veces con distinto nivel de detalle y deriva terminológica: "página agregada por debajo de 100 ms" frente a "append por debajo de 100 ms". Son dos fuentes de verdad que pueden divergir. Además, `Additional Resources` y `Future Improvements` son H3 colgados de NFR, pero conceptualmente son áreas de primer nivel; la jerarquía es válida a nivel de saltos pero semánticamente falsa y perjudica el outline.
-* **Rationale & Recommendation:** Designar una sección canónica (la detallada, §13) y reemplazar la otra por una referencia explícita, o fusionarlas. Promover `Additional Resources` y `Future Improvements` a H2 independientes, o colgarlas de un padre adecuado.
-
-### 11. Navegación y formato del documento - Severity: Nit
+### 13. El ToC no refleja el árbol real de headings - Severity: Major
 
 * **Reviewer Lens:** `egm-structural`
-* **Affected Scope:** Risks (lines 343–355); documento completo (539 líneas); referencias de línea 365 y 503; viñetas 3–5, 68–70, 371–373, 519–524 frente a 42–56, 159–173, 216–237, 274–282; Additional Resources (lines 516–524); Non-Goals (lines 42–55) y Future Improvements (lines 526–536)
-* **Discrepancy Description:** `Risks & Mitigations` es un área de primer orden del estándar, pero queda enterrada como H3 del Technical Plan y no aparece en el outline H2. No hay tabla de contenidos pese a nueve H2 y 37 subsecciones numeradas; hay dos secuencias que reinician en 1 (Technical Plan 1–15 y Alternatives 1–22), así que referencias como "la sección 13" solo se resuelven por contexto. Se mezclan `*` y `-` como marcador de lista sin regla. `concepts_brief.md` y `concept_anchor.md` se citan por nombre suelto, sin ruta relativa ni enlace, y las URLs van desnudas. Seis ítems aparecen en Non-Goals y Future Improvements con la misma formulación (OCR, sincronización/colaboración, presión/tilt, cámara/audio, escritorio/web, widgets), lo que deja ambiguo qué está comprometido.
-* **Rationale & Recommendation:** Promover `Risks & Mitigations` a H2 o referenciarla desde Overview. Agregar un ToC con anchors y numeración única o prefijos estables (`TP-13`, `ALT-1`). Estandarizar un marcador de lista por nivel. Usar enlaces Markdown y rutas relativas (`../../concepts_brief.md`, etc.). Consolidar o diferenciar explícitamente los ítems de Non-Goals y Future Improvements ("no en v1, posible en v2").
+* **Affected Scope:** `## Contents` (lines 7–26); §13 (line 373); §14 (line 383); `## Non-Functional Requirements` (lines 547–549); Appendix D (line 1228); `### Verification Plan` (line 1263).
+* **Discrepancy Description:** El Contents anida `Technical Plan §14: Risks and Mitigations` como H3, pero promueve `Verification Plan` a H2 sin indentar aunque el heading es `### Verification Plan` dentro de Appendix D. El outline H2 no tiene Risks de primer nivel, y el label del §14 está en inglés mientras el heading es español. `## Non-Functional Requirements` es un puntero-only H2 a `### 13`, así que el outline tiene dos NFR a distinto nivel. El lector no puede confiar en el Contents como mapa.
+* **Rationale & Recommendation:** Hacer que el Contents refleje niveles y títulos reales: indentar Verification Plan bajo Appendix D, mantener Risks como subentrada de Technical Plan o promoverlo a H2 con renumeración, y convertir el stub NFR en un summary real o fusionarlo con §13. Actualizar los anchors.
 
-### 12. La caveat de `synchronous=NORMAL` no tiene dueño ni criterio - Severity: Nit
+### 14. El trigger de recorte apunta a una "Fase 2" sin medición - Severity: Major
+
+* **Reviewer Lens:** `egm-structural` + `egm-comprehension` (hallazgo repetido)
+* **Affected Scope:** Open Questions (line 83); §15 (lines 401–411); Phased Execution Phase 2 (line 587).
+* **Discrepancy Description:** "Si el spike o la Fase 2 no cumplen" no se puede resolver en el FeatureRange: la Fase 2 del plan detallado es dominio/model/commands/policies y no mide performance. Performance se mide en Fase 0 y Fase 5 (render). El lector no sabe qué gate dispara el recorte.
+* **Rationale & Recommendation:** Reemplazar "Fase 2" por el gate real (Fase 0 o Fase 5) y agregarlo a §15/§13, o definir el gate explícitamente en Open Questions.
+
+## Nits
+
+### 15. Claim de PDF sin evidencia - Severity: Nit
 
 * **Reviewer Lens:** `egm-style`
-* **Affected Scope:** §4 (line 202)
-* **Discrepancy Description:** "Si se exige durabilidad ante corte de energía, el spike evalúa `FULL`" es una caveat especulativa sin requisito nombrado, dueño de la decisión ni criterio correspondiente en §15. Deja al lector sin saber si la durabilidad ante power loss está en alcance.
-* **Rationale & Recommendation:** RELOCATE a §15 como una decisión medida explícita (`NORMAL` versus `FULL`, con dueño y condición de pase); si no está en alcance, DROP la condicional.
+* **Affected Scope:** The Problem (line 44).
+* **Rationale & Recommendation:** "Muchas apps reescriben el PDF o aplanan las anotaciones" no tiene denominador ni app nombrada. DROP la comparación o CALIBRATE con apps y comportamiento observado.
 
-### 13. Claim subjetivo sobre apps existentes - Severity: Nit
+### 16. La garantía de no bloqueo se repite tres veces - Severity: Nit
 
 * **Reviewer Lens:** `egm-style`
-* **Affected Scope:** The Problem, primer párrafo (line 19)
-* **Discrepancy Description:** "Muchas apps … animan transiciones que en una tablet de 4 GB se sienten lentas" es un claim subjetivo y no cuantificado sobre aplicaciones sin nombre. "Se sienten lentas" es una percepción sin evidencia de frame time, y "muchas" no tiene denominador.
-* **Rationale & Recommendation:** CALIBRATE: nombrar las apps y el comportamiento medido, o reformularlo explícitamente como supuesto de diseño, no como hecho observado.
+* **Affected Scope:** Goal 6 (line 55); §7 (lines 294, 305).
+* **Rationale & Recommendation:** La frase aparece en el goal, en la viñeta y en el protocolo; la tercera agrega una nota de revisión ("La garantía ... se reformula"). DROP la frase del protocolo y dejar el método de medición.
 
-## Notas de síntesis
+### 17. "Corrección:" es residuo de revisión - Severity: Nit
 
-- Se fusionaron los hallazgos duplicados de diseño, estructura y estilo sobre Alternatives Rule, "confirmado", memoria/rendimiento, palma, backup/restore y NFR.
-- Los Blockers 2 y 3 confirman hallazgos de la Etapa 6; se mantienen porque las lentes de diseño y estilo los volvieron a encontrar de forma independiente.
-- El Blocker 4 (orden de capas con capa intermedia) es nuevo y afecta la arquitectura de render, no solo la redacción.
-- El Major 7 (PalmArbiter fuera de la UI Compose) es nuevo y afecta la afirmación de que la palma no puede tocar controles.
-- El Major 9 (modelo de amenaza) es nuevo y cubre PDFs, imágenes y backups no confiables.
-- La cobertura de alternativas es amplia (22 entradas), pero la Alternatives Rule se incumple por la forma de los rechazos, no por falta de opciones.
+* **Reviewer Lens:** `egm-style`
+* **Affected Scope:** Alternatives #6 (line 449).
+* **Rationale & Recommendation:** "Corrección: Apache-2.0 es compatible con AGPL..." responde a una versión anterior. El hecho ya está en Pros/Cons y en la razón. DROP el prefijo y la oración redundante.
+
+### 18. Referencias `§` ambiguas y sin links - Severity: Nit
+
+* **Reviewer Lens:** `egm-structural`
+* **Affected Scope:** Goals (51, 55); §4 (230); §13 (375); §15 (405); NFR (549); Alternatives headings (415–545).
+* **Rationale & Recommendation:** Hay dos secuencias H3 (Technical Plan 1–15 y Alternatives 1–22) y las referencias bare `§` no distinguen. Adoptar prefijos `TP-6`/`ALT-6` o links Markdown, definido una vez en Contents.
+
+### 19. Recursos sin URL - Severity: Nit
+
+* **Reviewer Lens:** `egm-structural`
+* **Affected Scope:** Additional Resources (lines 556–557).
+* **Rationale & Recommendation:** Android `SQLiteOpenHelper`/WAL/`FileProvider` y Compose/Material/AndroidX no tienen URL, mientras el resto sí. Agregar developer.android.com o eliminar los bullets.
+
+### 20. Mezcla de viñetas `*` y `-` - Severity: Nit
+
+* **Reviewer Lens:** `egm-structural`
+* **Affected Scope:** Metadata (3–5); CUJs (89–121); Alternatives (417–545) vs Non-Goals (63–77), §3 (185–201), §13 (375–381), Resources (553–559).
+* **Rationale & Recommendation:** Estandarizar un marcador por nivel o documentar la distinción semántica.
+
+## Open from Stage 5 (not re-litigated)
+
+- **Phase 0 executability:** split 0A (standalone input/render) and 0B (persistence/PDF/backup after Phases 3–4, before UI), or add the minimal build/data/pdf/backup files to Phase 0 and drop the "no DB/PDF" claim. (Stage 5 Blocker 1; comprehension Blocker 1.)
+- **72 MB arithmetic:** the custom page cap 2000×2800 at 2x exceeds the budget; derive the page cap from 42 MB / 3 / 4, lower the cap, or tile; make `BitmapBudget` the only owner. (Stage 5 Major 2; comprehension Major 5; design Major 6.)
+- **Restore asset quiescence:** extend the restore barrier to `AssetStore`, imports/exports and background render; choose one rollback source. (Stage 5 Major 6.)
+- **Release contract:** define `FeatureFlags`/`cutRelease` variant, one canonical cut order, and the 5/8/3 layer compatibility semantics. (Stage 5 Major 9; comprehension Major 4.)
+
+## Convergence Notes
+
+- The Alternatives Rule is substantively met; the 22 entries have pros/cons and technical trade-offs. Do not reopen settled journal/confirmed/NFR/Recovery items.
+- New/remaining architecture Blockers: durability vs `NORMAL`, and palm metrics/calibration.
+- New/remaining Majors: draft identity/order, input routing, `PdfCropElement`/domain leak, render budget export/thumbnails, asset lifecycle, highlighter multiply, schema-new policy, NFR pointer, sentinel velocity, backup reprogram, ToC, stale Fase 2.
+- Cross-stage open: Phase 0 executability, 72 MB arithmetic, restore quiescence, release flags/5-8-3 layers.
