@@ -159,6 +159,8 @@ class PageCanvasViewTest {
             )
         }
 
+        override fun erase(pageId: PageId, points: List<Point>, radiusPt: Float): Int = 0
+
         override fun commitStroke(
             pageId: PageId,
             layerId: LayerId,

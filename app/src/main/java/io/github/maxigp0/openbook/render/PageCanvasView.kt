@@ -98,6 +98,8 @@ class PageCanvasView @JvmOverloads constructor(
         private set
     var renderScalePercent = (FeatureFlags.renderScale * 100f).toInt().coerceIn(50, 200)
         private set
+    var onPageChanged: ((Int) -> Unit)? = null
+    private var lastReportedPage = -1
 
     fun setController(controller: EditorController) {
         this.controller = controller
@@ -114,6 +116,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.zoom = zoom
         ribbon.clamp()
         pageLabels = Array(pageCount + 1) { (it + 1).toString() }
+        lastReportedPage = -1
         invalidateBuilds()
         renderer.clearPathCache()
         backgroundRenderer.clearPathCache()
@@ -126,8 +129,12 @@ class PageCanvasView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun setZoom(value: Float) {
-        val oldScale = scaleForZoom()
+    fun scrollToPage(index: Int) {
+        ribbon.scrollToPage(index)
+        invalidate()
+    }
+
+    fun setZoom(value: Float) {        val oldScale = scaleForZoom()
         zoom = value.coerceIn(1f, FeatureFlags.maxZoom)
         ribbon.zoom = zoom
         if (zoom <= 1.01f) ribbon.panX = 0f
@@ -162,6 +169,10 @@ class PageCanvasView @JvmOverloads constructor(
         if (ribbon.pageCount != document.pageOrder.size) refresh()
 
         val active = ribbon.activeIndex()
+        if (active != lastReportedPage) {
+            lastReportedPage = active
+            onPageChanged?.invoke(active)
+        }
         val count = ribbon.visibleIndices(visibleIndices)
         for (position in 0 until count) {
             val index = visibleIndices[position]
@@ -281,6 +292,8 @@ class PageCanvasView @JvmOverloads constructor(
         hasLastInk = false
         liveStyle = if (c.tool == Tool.HIGHLIGHTER) {
             StrokeStyle.highlighter()
+        } else if (c.tool == Tool.ERASER) {
+            StrokeStyle(0x551A1A24, 14f)
         } else {
             DrawingToolsBridge.pen
         }
@@ -320,6 +333,8 @@ class PageCanvasView @JvmOverloads constructor(
             dirtyRect.setEmpty()
             liveStyle = if (c.tool == Tool.HIGHLIGHTER) {
                 StrokeStyle.highlighter()
+            } else if (c.tool == Tool.ERASER) {
+                StrokeStyle(0x551A1A24, 14f)
             } else {
                 DrawingToolsBridge.pen
             }
@@ -387,6 +402,14 @@ class PageCanvasView @JvmOverloads constructor(
             val layerId = c.activeLayerId
                 ?: data.layers.minByOrNull { it.position }?.id
             if (layerId != null) {
+                if (c.tool == Tool.ERASER) {
+                    c.erase(data.page.id, livePoints.toList(), 8f)
+                    livePoints.clear()
+                    mode = Mode.IDLE
+                    hasLastInk = false
+                    invalidateDirty()
+                    return
+                }
                 val stroke = c.commitStroke(data.page.id, layerId, livePoints.toList(), liveStyle)
                 val cache = cacheStore.get(
                     PageCacheStore.Key(

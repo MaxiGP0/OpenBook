@@ -16,6 +16,8 @@ sealed interface SaveState {
  */
 interface CommandExecutor {
     val state: StateFlow<SaveState>
+    val canUndo: Boolean
+    val canRedo: Boolean
 
     suspend fun submit(command: Command): Result<Unit>
     suspend fun undo(): Result<Unit>

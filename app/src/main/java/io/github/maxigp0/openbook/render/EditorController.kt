@@ -47,6 +47,7 @@ interface EditorController {
     suspend fun submit(command: Command): Result<Unit>
 
     fun pageData(pageId: PageId): PageRenderData?
+    fun erase(pageId: PageId, points: List<Point>, radiusPt: Float): Int
     fun commitStroke(
         pageId: PageId,
         layerId: LayerId,
