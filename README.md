@@ -2,19 +2,21 @@
 
 Cuaderno de notas manuscritas para Android, local y sin nube, pensado para tablets modestas con lápiz capacitivo genérico.
 
-**Estado:** Fase 0A. El spike de input/render ya compila y está listo para medirse en la tablet; las compuertas de palma, capas y memoria siguen pendientes de datos reales. Todavía no hay app de usuario.
+**Estado:** Fase 0A medida en la tablet IT-801B. El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). La compuerta de palma sigue pendiente del protocolo manual. Todavía no hay app de usuario.
 
 ## Fase 0A
 
 El repositorio contiene un esqueleto Android nativo (Kotlin, Gradle 8.11.1, SDK 35, minSdk 26) y un harness debug que no forma parte de release:
 
-- `PageCanvasView` con cachés `below`/`active`/`above` para la página activa y vecinos aplanados a 1x.
+- `PageCanvasView` con cachés `below`/`active`/`above` para la página activa, vecinos aplanados y builds asíncronos con precarga.
 - `PageRibbonLayout` con scroll continuo y virtualización de 100 páginas.
-- `BitmapBudget` de 72 MB de contenido + 20 MB transitorio, con prueba de estrés de 92 MB.
+- `BitmapBudget` de 72 MB de contenido + 20 MB transitorio; el stress de 92 MB pasa en la tablet.
 - `SpikeHarness` con 10.000 trazos, 5 capas, fondos sintéticos y escritura automática de 60 s.
 - Registro CSV de contactos para calibrar palma (tamaño, `major`, `minor`, presión, herramienta y decisión).
 - `scripts/phase0.ps1` compila, instala, lanza escenarios y escribe PSS, `gfxinfo` y métricas en [docs/measurements/phase0.md](docs/measurements/phase0.md).
 - `scripts/make_fixtures.ps1` descarga Noto Sans, genera PDF/PNG de prueba y verifica hashes.
+
+Medición destacada (2026-12-09): 5 capas + 75 % de escala, frame p95 22 ms en escritura y scroll, `onDraw` p95 1.5–2.0 ms, commit 5.6 ms, primera tinta 2.0 ms, content peak 35 MB. El rebuild completo de página (55–95 ms) se ejecuta en background; el objetivo de 16.6 ms se revisa en Fase 5. La palma pasiva aún no está validada con el protocolo de 300 intentos por condición.
 
 Build y verificación de permisos:
 

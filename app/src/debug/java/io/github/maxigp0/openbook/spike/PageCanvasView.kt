@@ -6,10 +6,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -46,10 +49,6 @@ class PageCanvasView @JvmOverloads constructor(
         strokeWidth = 1.5f
         color = BORDER_COLOR
     }
-    private val templatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = TEMPLATE_COLOR
-    }
     private val pageNumberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x66000000
         textAlign = Paint.Align.CENTER
@@ -78,6 +77,12 @@ class PageCanvasView @JvmOverloads constructor(
     private var navStarted = false
 
     private var currentFullKey: PageCacheStore.CacheKey? = null
+    private val buildExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "openbook-page-build").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pendingKeys = HashSet<PageCacheStore.CacheKey>()
+    private var cacheGeneration = 0
 
     private var autoWriteActive = false
     private var autoWriteEndAt = 0L
@@ -90,6 +95,8 @@ class PageCanvasView @JvmOverloads constructor(
     private var autoScrollTo = 0f
 
     var zoom = 1f
+        private set
+    var renderScalePercent = 100
         private set
     var palmThreshold = 0.12f
     val isAutoWriteActive: Boolean
@@ -105,8 +112,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.configure(width.toFloat(), height.toFloat(), controller.pageCount)
         ribbon.zoom = zoom
         ribbon.clamp()
-        cacheStore.clear()
-        currentFullKey = null
+        clearCaches()
         invalidate()
     }
 
@@ -115,8 +121,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.configure(width.toFloat(), height.toFloat(), controller?.pageCount ?: 0)
         ribbon.zoom = zoom
         ribbon.clamp()
-        cacheStore.clear()
-        currentFullKey = null
+        clearCaches()
         invalidate()
     }
 
@@ -124,11 +129,26 @@ class PageCanvasView @JvmOverloads constructor(
 
     fun cacheEntries(): Int = cacheStore.size()
 
+    private fun clearCaches() {
+        cacheGeneration++
+        pendingKeys.clear()
+        cacheStore.clear()
+        currentFullKey = null
+    }
+
     fun setZoom(value: Float) {
+        val oldScale = if (zoom >= 1.5f) 200 else renderScalePercent
         zoom = value.coerceIn(1f, 4f)
         ribbon.zoom = zoom
         if (zoom <= 1.01f) ribbon.panX = 0f
         ribbon.clamp()
+        if ((if (zoom >= 1.5f) 200 else renderScalePercent) != oldScale) clearCaches()
+        invalidate()
+    }
+
+    fun setRenderScale(percent: Int) {
+        renderScalePercent = percent.coerceIn(50, 200)
+        clearCaches()
         invalidate()
     }
 
@@ -153,25 +173,30 @@ class PageCanvasView @JvmOverloads constructor(
     fun runRebuildTest() {
         val c = controller ?: return
         val page = c.pageAt(ribbon.activeIndex()) ?: return
-        val scale = if (zoom >= 1.5f) 2 else 1
-        cacheStore.clear()
-        currentFullKey = null
-        val start = System.nanoTime()
-        val cache = buildFull(page, c, scale)
-        val ms = (System.nanoTime() - start) / 1_000_000f
-        val m = metrics
-        if (m != null) m.manualRebuildMs = ms
-        if (cache != null) {
-            val key = PageCacheStore.CacheKey(
-                page.id,
-                scale,
-                PageRenderCache.Mode.FULL,
-                c.activeLayerIndex,
-                c.layers.size
-            )
-            cacheStore.put(key, cache)
-            currentFullKey = key
+        val scale = if (zoom >= 1.5f) 200 else renderScalePercent
+        val samples = FloatArray(5)
+        var lastKey: PageCacheStore.CacheKey? = null
+        for (index in samples.indices) {
+            clearCaches()
+            val start = System.nanoTime()
+            val cache = buildFullNow(page, c, scale)
+            samples[index] = (System.nanoTime() - start) / 1_000_000f
+            if (cache != null) {
+                val key = PageCacheStore.CacheKey(
+                    page.id,
+                    scale,
+                    PageRenderCache.Mode.FULL,
+                    c.activeLayerIndex,
+                    c.layers.size
+                )
+                cacheStore.put(key, cache)
+                lastKey = key
+            }
         }
+        samples.sort()
+        val m = metrics
+        if (m != null) m.manualRebuildMs = samples[samples.size - 1]
+        currentFullKey = lastKey
         invalidate()
     }
 
@@ -199,8 +224,9 @@ class PageCanvasView @JvmOverloads constructor(
         val canvas = Canvas(bitmap)
         canvas.drawColor(PAPER_COLOR)
         val start = System.nanoTime()
+        val renderer = InkRenderer()
         repeat(10) {
-            ink.drawStrokes(canvas, highlighterStrokes, width, height, 255)
+            renderer.drawStrokes(canvas, highlighterStrokes, width, height, 255)
         }
         val elapsedMs = (System.nanoTime() - start) / 1_000_000L
         budget.releaseBitmap(bitmap, BitmapBudget.Priority.Transient)
@@ -288,8 +314,8 @@ class PageCanvasView @JvmOverloads constructor(
         autoScrollActive = false
         removeCallbacks(autoWriteRunnable)
         removeCallbacks(autoScrollRunnable)
-        cacheStore.clear()
-        currentFullKey = null
+        buildExecutor.shutdownNow()
+        clearCaches()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -297,8 +323,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.configure(w.toFloat(), h.toFloat(), controller?.pageCount ?: 0)
         ribbon.zoom = zoom
         ribbon.clamp()
-        cacheStore.clear()
-        currentFullKey = null
+        clearCaches()
     }
 
     override fun onDetachedFromWindow() {
@@ -331,6 +356,9 @@ class PageCanvasView @JvmOverloads constructor(
                 }
                 canvas.drawRect(pageRect, borderPaint)
                 drawPageNumber(canvas, index)
+            }
+            if (mode != Mode.DRAW) {
+                prebuildFullNeighbors(active, c)
             }
 
             if (mode == Mode.DRAW && livePoints.isNotEmpty()) {
@@ -641,7 +669,7 @@ class PageCanvasView @JvmOverloads constructor(
     }
 
     private fun drawFullPage(canvas: Canvas, page: PageMetadata, c: EditorController) {
-        val scale = if (zoom >= 1.5f) 2 else 1
+        val scale = if (zoom >= 1.5f) 200 else renderScalePercent
         val key = PageCacheStore.CacheKey(
             page.id,
             scale,
@@ -651,11 +679,10 @@ class PageCanvasView @JvmOverloads constructor(
         )
         var cache = cacheStore.get(key)
         if (cache == null) {
-            cache = buildFull(page, c, scale)
+            cache = buildFullNow(page, c, scale)
             if (cache == null) {
-                cacheStore.clear()
-                currentFullKey = null
-                cache = buildFull(page, c, scale)
+                clearCaches()
+                cache = buildFullNow(page, c, scale)
             }
             if (cache != null) {
                 cacheStore.put(key, cache)
@@ -681,27 +708,18 @@ class PageCanvasView @JvmOverloads constructor(
     private fun drawFlatPage(canvas: Canvas, page: PageMetadata, c: EditorController) {
         val key = PageCacheStore.CacheKey(
             page.id,
-            1,
+            renderScalePercent,
             PageRenderCache.Mode.FLAT,
             -1,
             c.layers.size
         )
-        var cache = cacheStore.get(key)
+        val cache = cacheStore.get(key)
         if (cache == null) {
-            cache = buildFlat(page, c)
-            if (cache == null) {
-                cacheStore.clear()
-                currentFullKey = null
-                cache = buildFlat(page, c)
-            }
-            if (cache != null) {
-                cacheStore.put(key, cache)
-            } else {
-                val m = metrics
-                if (m != null) m.cacheMisses++
-            }
+            requestFlatBuild(page, c, key)
+            drawPlaceholder(canvas)
+            return
         }
-        val bitmap = cache?.flat
+        val bitmap = cache.flat
         if (bitmap != null) {
             canvas.drawBitmap(bitmap, null, pageRect, bitmapPaint)
         } else {
@@ -709,44 +727,142 @@ class PageCanvasView @JvmOverloads constructor(
         }
     }
 
-    private fun buildFull(page: PageMetadata, c: EditorController, scale: Int): PageRenderCache? {
+    private fun buildFullNow(page: PageMetadata, c: EditorController, scalePercent: Int): PageRenderCache? {
+        return buildFull(
+            page,
+            c.strokesFor(page.id).toList(),
+            c.layers.toList(),
+            c.activeLayerIndex,
+            scalePercent,
+            record = true
+        )
+    }
+
+    private fun buildFull(
+        page: PageMetadata,
+        strokes: List<Stroke>,
+        layers: List<LayerInfo>,
+        activeLayer: Int,
+        scalePercent: Int,
+        record: Boolean
+    ): PageRenderCache? {
         val start = System.nanoTime()
-        val width = (SpikeConfig.BASE_PAGE_WIDTH * scale).toInt()
-        val height = (SpikeConfig.BASE_PAGE_HEIGHT * scale).toInt()
-        val cache = PageRenderCache.createFull(page.id, scale, width, height, budget) ?: return null
-        val strokes = c.strokesFor(page.id)
-        val layers = c.layers
+        val width = (SpikeConfig.BASE_PAGE_WIDTH * scalePercent / 100f).toInt()
+        val height = (SpikeConfig.BASE_PAGE_HEIGHT * scalePercent / 100f).toInt()
+        val cache = PageRenderCache.createFull(page.id, scalePercent, width, height, budget) ?: return null
+        val allocMs = (System.nanoTime() - start) / 1_000_000f
 
         val below = cache.below!!
         below.eraseColor(PAPER_COLOR)
         val belowCanvas = Canvas(below)
-        drawTemplate(belowCanvas, page.template, width, height, scale)
-        drawLayers(belowCanvas, strokes, 0, c.activeLayerIndex, layers, width, height)
+        val renderer = InkRenderer()
+        drawTemplate(belowCanvas, page.template, width, height, scalePercent)
+        drawLayers(belowCanvas, strokes, 0, activeLayer, layers, width, height, renderer)
 
         cache.active!!.eraseColor(Color.TRANSPARENT)
-        drawLayers(Canvas(cache.active!!), strokes, c.activeLayerIndex, c.activeLayerIndex + 1, layers, width, height)
+        drawLayers(Canvas(cache.active!!), strokes, activeLayer, activeLayer + 1, layers, width, height, renderer)
 
         cache.above!!.eraseColor(Color.TRANSPARENT)
-        drawLayers(Canvas(cache.above!!), strokes, c.activeLayerIndex + 1, layers.size, layers, width, height)
+        drawLayers(Canvas(cache.above!!), strokes, activeLayer + 1, layers.size, layers, width, height, renderer)
 
-        val m = metrics
-        if (m != null) m.recordRebuild((System.nanoTime() - start) / 1_000_000f)
+        if (record) {
+            val m = metrics
+            if (m != null) {
+                val totalMs = (System.nanoTime() - start) / 1_000_000f
+                m.lastRebuildAllocMs = allocMs
+                m.lastRebuildDrawMs = totalMs - allocMs
+                m.recordRebuild(totalMs)
+            }
+        }
         return cache
     }
 
-    private fun buildFlat(page: PageMetadata, c: EditorController): PageRenderCache? {
+    private fun buildFlat(
+        page: PageMetadata,
+        strokes: List<Stroke>,
+        layers: List<LayerInfo>,
+        scalePercent: Int,
+        record: Boolean
+    ): PageRenderCache? {
         val start = System.nanoTime()
-        val width = SpikeConfig.BASE_PAGE_WIDTH.toInt()
-        val height = SpikeConfig.BASE_PAGE_HEIGHT.toInt()
-        val cache = PageRenderCache.createFlat(page.id, 1, width, height, budget) ?: return null
+        val width = (SpikeConfig.BASE_PAGE_WIDTH * scalePercent / 100f).toInt()
+        val height = (SpikeConfig.BASE_PAGE_HEIGHT * scalePercent / 100f).toInt()
+        val cache = PageRenderCache.createFlat(page.id, scalePercent, width, height, budget) ?: return null
         val bitmap = cache.flat!!
         bitmap.eraseColor(PAPER_COLOR)
         val canvas = Canvas(bitmap)
-        drawTemplate(canvas, page.template, width, height, 1)
-        drawLayers(canvas, c.strokesFor(page.id), 0, c.layers.size, c.layers, width, height)
-        val m = metrics
-        if (m != null) m.recordRebuild((System.nanoTime() - start) / 1_000_000f)
+        drawTemplate(canvas, page.template, width, height, scalePercent)
+        drawLayers(canvas, strokes, 0, layers.size, layers, width, height, InkRenderer())
+        if (record) {
+            val m = metrics
+            if (m != null) m.recordRebuild((System.nanoTime() - start) / 1_000_000f)
+        }
         return cache
+    }
+
+    private fun requestFlatBuild(
+        page: PageMetadata,
+        c: EditorController,
+        key: PageCacheStore.CacheKey
+    ) {
+        if (!pendingKeys.add(key)) return
+        val strokes = c.strokesFor(page.id).toList()
+        val layers = c.layers.toList()
+        val scale = key.scale
+        val generation = cacheGeneration
+        buildExecutor.execute {
+            val cache = buildFlat(page, strokes, layers, scale, record = false)
+            mainHandler.post {
+                pendingKeys.remove(key)
+                if (generation != cacheGeneration) {
+                    cache?.recycle(budget)
+                } else {
+                    if (cache != null) {
+                        cacheStore.put(key, cache)
+                    } else {
+                        val m = metrics
+                        if (m != null) m.cacheMisses++
+                    }
+                    invalidate()
+                }
+            }
+        }
+    }
+
+    private fun prebuildFullNeighbors(activeIndex: Int, c: EditorController) {
+        if (zoom >= 1.5f) return
+        val activeLayer = c.activeLayerIndex
+        val layers = c.layers.toList()
+        val layerLimit = layers.size
+        val scale = renderScalePercent
+        for (offset in intArrayOf(-1, 1)) {
+            val index = activeIndex + offset
+            if (index < 0 || index >= c.pageCount) continue
+            val page = c.pageAt(index) ?: continue
+            val key = PageCacheStore.CacheKey(
+                page.id,
+                scale,
+                PageRenderCache.Mode.FULL,
+                activeLayer,
+                layerLimit
+            )
+            if (cacheStore.get(key) != null) continue
+            if (!pendingKeys.add(key)) continue
+            val strokes = c.strokesFor(page.id).toList()
+            val generation = cacheGeneration
+            buildExecutor.execute {
+                val cache = buildFull(page, strokes, layers, activeLayer, scale, record = false)
+                mainHandler.post {
+                    pendingKeys.remove(key)
+                    if (generation != cacheGeneration) {
+                        cache?.recycle(budget)
+                    } else {
+                        if (cache != null) cacheStore.put(key, cache)
+                        invalidate()
+                    }
+                }
+            }
+        }
     }
 
     private fun drawLayers(
@@ -756,7 +872,8 @@ class PageCanvasView @JvmOverloads constructor(
         toLayerExclusive: Int,
         layers: List<LayerInfo>,
         width: Int,
-        height: Int
+        height: Int,
+        renderer: InkRenderer
     ) {
         for (layerIndex in fromLayer until toLayerExclusive) {
             if (layerIndex < 0 || layerIndex >= layers.size) continue
@@ -768,20 +885,24 @@ class PageCanvasView @JvmOverloads constructor(
                 if (stroke.layerIndex == layerIndex) layerStrokes.add(stroke)
             }
             if (layerStrokes.isNotEmpty()) {
-                ink.drawStrokes(canvas, layerStrokes, width, height, alpha)
+                renderer.drawStrokes(canvas, layerStrokes, width, height, alpha)
             }
         }
     }
 
-    private fun drawTemplate(canvas: Canvas, template: PageTemplate, width: Int, height: Int, scale: Int) {
-        templatePaint.strokeWidth = 1.2f * scale
+    private fun drawTemplate(canvas: Canvas, template: PageTemplate, width: Int, height: Int, scalePercent: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = TEMPLATE_COLOR
+            strokeWidth = 1.2f * scalePercent / 100f
+        }
         when (template) {
             PageTemplate.PLAIN -> Unit
             PageTemplate.RULED -> {
                 val spacing = height * 0.05f
                 var y = height * 0.08f
                 while (y < height * 0.96f) {
-                    canvas.drawLine(width * 0.08f, y, width * 0.92f, y, templatePaint)
+                    canvas.drawLine(width * 0.08f, y, width * 0.92f, y, paint)
                     y += spacing
                 }
             }
@@ -790,12 +911,12 @@ class PageCanvasView @JvmOverloads constructor(
                 val spacing = width * 0.075f
                 var x = width * 0.08f
                 while (x < width * 0.92f) {
-                    canvas.drawLine(x, height * 0.06f, x, height * 0.94f, templatePaint)
+                    canvas.drawLine(x, height * 0.06f, x, height * 0.94f, paint)
                     x += spacing
                 }
                 var y = height * 0.06f
                 while (y < height * 0.94f) {
-                    canvas.drawLine(width * 0.08f, y, width * 0.92f, y, templatePaint)
+                    canvas.drawLine(width * 0.08f, y, width * 0.92f, y, paint)
                     y += spacing
                 }
             }
@@ -888,10 +1009,12 @@ class PageCanvasView @JvmOverloads constructor(
 
     private fun applyZoom(value: Float) {
         if (abs(value - zoom) < 0.001f) return
+        val oldScale = if (zoom >= 1.5f) 200 else renderScalePercent
         zoom = value.coerceIn(1f, 4f)
         ribbon.zoom = zoom
         if (zoom <= 1.01f) ribbon.panX = 0f
         ribbon.clamp()
+        if ((if (zoom >= 1.5f) 200 else renderScalePercent) != oldScale) clearCaches()
     }
 
     private fun isSampling(): Boolean {

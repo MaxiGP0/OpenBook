@@ -105,7 +105,7 @@ class PageRenderCache private constructor(
 
 class PageCacheStore(
     private val budget: BitmapBudget,
-    private val maxEntries: Int = 6
+    private val maxEntries: Int = 5
 ) {
     data class CacheKey(
         val pageId: PageId,

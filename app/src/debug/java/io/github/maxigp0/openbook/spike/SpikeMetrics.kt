@@ -32,6 +32,9 @@ class SpikeMetrics {
     var pssKb = 0L
     var coldStartMs = -1L
     var firstPageMs = -1L
+    var harnessGenMs = -1L
+    var lastRebuildAllocMs = -1f
+    var lastRebuildDrawMs = -1f
     var cacheMisses = 0L
     var committedStrokes = 0L
     var stress: StressResult? = null
@@ -99,9 +102,10 @@ class SpikeMetrics {
             "METRICS coldStartMs=%d firstPageMs=%d pssKb=%d frameP50=%.1f frameP95=%.1f " +
                 "drawP50=%.1f drawP95=%.1f commitP50=%.1f commitP95=%.1f " +
                 "firstInkP50=%.1f firstInkP95=%.1f rebuildP50=%.1f rebuildP95=%.1f " +
-                "appendP95=%.1f contentUsedMb=%.1f contentPeakMb=%.1f " +
+                "rebuildAllocMs=%.1f rebuildDrawMs=%.1f appendP95=%.1f " +
+                "contentUsedMb=%.1f contentPeakMb=%.1f " +
                 "transientUsedMb=%.1f transientPeakMb=%.1f cachePages=%d stressOk=%s " +
-                "highlighterMs=%d committedStrokes=%d cacheMisses=%d %s",
+                "highlighterMs=%d harnessGenMs=%d committedStrokes=%d cacheMisses=%d %s",
             coldStartMs,
             firstPageMs,
             pssKb,
@@ -115,6 +119,8 @@ class SpikeMetrics {
             firstInkP95(),
             rebuildP50(),
             rebuildP95(),
+            lastRebuildAllocMs,
+            lastRebuildDrawMs,
             appendP95(),
             budget.contentUsedBytes() / MB,
             budget.contentPeakBytes() / MB,
@@ -123,6 +129,7 @@ class SpikeMetrics {
             cachePages,
             stressOk,
             highlighterMs,
+            harnessGenMs,
             committedStrokes,
             cacheMisses,
             extra

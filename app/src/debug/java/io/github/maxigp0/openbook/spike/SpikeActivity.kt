@@ -34,6 +34,7 @@ class SpikeActivity : Activity() {
     private lateinit var overlay: PerformanceOverlay
     private lateinit var layerButton: Button
     private lateinit var zoomButton: Button
+    private lateinit var renderScaleButton: Button
     private lateinit var toolButton: Button
     private lateinit var inputButton: Button
     private lateinit var palmButton: Button
@@ -61,8 +62,10 @@ class SpikeActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             )
 
-        harness = SpikeHarness()
         metrics = SpikeMetrics()
+        val harnessStart = SystemClock.uptimeMillis()
+        harness = SpikeHarness()
+        metrics.harnessGenMs = SystemClock.uptimeMillis() - harnessStart
         canvas = PageCanvasView(this)
         overlay = PerformanceOverlay(this)
         canvas.bind(harness, metrics)
@@ -163,6 +166,10 @@ class SpikeActivity : Activity() {
                 else -> 1f
             }
             canvas.setZoom(next)
+            updateButtons()
+        }
+        renderScaleButton = addButton(row, "Scale 100") {
+            canvas.setRenderScale(if (canvas.renderScalePercent == 100) 75 else 100)
             updateButtons()
         }
         addButton(row, "Stress 92MB") { canvas.runStressTest() }
@@ -272,6 +279,7 @@ class SpikeActivity : Activity() {
     private fun updateButtons() {
         layerButton.text = if (harness.layerLimit == SpikeConfig.LAYER_COUNT) "5 capas" else "3 capas"
         zoomButton.text = String.format(Locale.US, "Zoom %.0fx", canvas.zoom)
+        renderScaleButton.text = "Scale ${canvas.renderScalePercent}"
         toolButton.text = "Tool: ${if (harness.tool == Tool.PEN) "PEN" else "HL"}"
         inputButton.text = if (harness.inputLogEnabled) "Log input: ON" else "Log input: OFF"
         palmButton.text = if (harness.palmFilterEnabled) "Palm filter: ON" else "Palm filter: OFF"
@@ -287,6 +295,14 @@ class SpikeActivity : Activity() {
         }
         if (intent.getBooleanExtra(EXTRA_INPUTLOG, false)) {
             harness.setInputLog(true)
+        }
+        val zoom = intent.getFloatExtra(EXTRA_ZOOM, 0f)
+        if (zoom >= 1f) {
+            canvas.setZoom(zoom)
+        }
+        val renderScale = intent.getIntExtra(EXTRA_RENDERSCALE, 100)
+        if (renderScale in 50..200) {
+            canvas.setRenderScale(renderScale)
         }
         if (intent.getBooleanExtra(EXTRA_AUTOWRITE, false)) {
             val seconds = intent.getIntExtra(EXTRA_AUTOWRITE_SECONDS, 60)
@@ -343,6 +359,8 @@ class SpikeActivity : Activity() {
         const val EXTRA_REBUILD = "rebuild"
         const val EXTRA_INPUTLOG = "inputlog"
         const val EXTRA_LAYERS = "layers"
+        const val EXTRA_ZOOM = "zoom"
+        const val EXTRA_RENDERSCALE = "renderscale"
 
         const val TAG_METRICS = "OpenBookSpikeMetrics"
     }

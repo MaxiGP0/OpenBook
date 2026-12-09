@@ -54,7 +54,7 @@ class PerformanceOverlay @JvmOverloads constructor(
         lines.add(
             String.format(
                 Locale.US,
-                "OpenBook 0A  cold %.0f ms  first page %.0f ms  PSS %.0f MB",
+                "OpenBook 0A  cold %d ms  first page %d ms  PSS %.0f MB",
                 m.coldStartMs.coerceAtLeast(0),
                 m.firstPageMs.coerceAtLeast(0),
                 m.pssKb / 1024f

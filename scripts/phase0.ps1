@@ -14,6 +14,9 @@ param(
     [ValidateSet('autowrite', 'scroll', 'stress', 'highlighter', 'rebuild', 'input', 'manual')]
     [string]$Task = 'autowrite',
     [int]$DurationSeconds = 60,
+    [int]$Layers = 5,
+    [double]$Zoom = 0,
+    [int]$RenderScale = 100,
     [string]$Serial = '',
     [switch]$SkipBuild,
     [switch]$SkipInstall,
@@ -176,6 +179,15 @@ try {
         'input' { $amArguments += @('--ez', 'inputlog', 'true') }
         'manual' { }
     }
+    if ($Layers -ne 5) {
+        $amArguments += @('--ei', 'layers', "$Layers")
+    }
+    if ($Zoom -gt 0) {
+        $amArguments += @('--ef', 'zoom', "$Zoom")
+    }
+    if ($RenderScale -ne 100) {
+        $amArguments += @('--ei', 'renderscale', "$RenderScale")
+    }
 
     Write-Host '=== lanzando SpikeActivity ===' -ForegroundColor Cyan
     $launch = & $adb @amArguments 2>&1
@@ -213,8 +225,11 @@ try {
     }
 
     $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-    $rawDir = Join-Path $repo "docs/measurements/raw/$timestamp-$Task"
+    $rawDir = Join-Path $repo "docs/measurements/raw/$timestamp-$Task-L$Layers"
+    if ($Zoom -gt 0) { $rawDir = "$rawDir-Z$Zoom" }
+    if ($RenderScale -ne 100) { $rawDir = "$rawDir-R$RenderScale" }
     New-Item -ItemType Directory -Force -Path $rawDir | Out-Null
+    $rawRelative = $rawDir.Replace($repo.TrimEnd('\') + '\', '').Replace('\', '/')
 
     Write-Host '=== recolectando ===' -ForegroundColor Cyan
     $meminfo = (& $adb -s $device shell dumpsys meminfo $package 2>&1) -join "`n"
@@ -292,19 +307,25 @@ try {
     if ($null -ne $coldStartMs -and $coldStartMs -gt 0) {
         Add-Check 'Cold start <= 1000 ms' (Format-Value $coldStartMs ' ms') ($coldStartMs -le 1000)
     }
-    if ($null -ne $gfxP95) {
+    $frameRelevant = $Task -eq 'autowrite' -or $Task -eq 'scroll'
+    $drawRelevant = $frameRelevant
+    $commitRelevant = $Task -eq 'autowrite'
+    $firstInkRelevant = $Task -eq 'autowrite'
+    $rebuildRelevant = $Task -eq 'autowrite' -or $Task -eq 'scroll' -or $Task -eq 'rebuild'
+
+    if ($frameRelevant -and $null -ne $gfxP95) {
         Add-Check 'Frame p95 <= 16.6 ms' (Format-Value $gfxP95 ' ms') ($gfxP95 -le 16.6)
     }
-    if ($null -ne $drawP95) {
+    if ($drawRelevant -and $null -ne $drawP95) {
         Add-Check 'onDraw p95 <= 8 ms' (Format-Value $drawP95 ' ms') ($drawP95 -le 8.0)
     }
-    if ($null -ne $commitP95) {
+    if ($commitRelevant -and $null -ne $commitP95) {
         Add-Check 'Commit p95 <= 50 ms' (Format-Value $commitP95 ' ms') ($commitP95 -le 50.0)
     }
-    if ($null -ne $firstInkP95) {
+    if ($firstInkRelevant -and $null -ne $firstInkP95) {
         Add-Check 'First ink p95 <= 16.6 ms' (Format-Value $firstInkP95 ' ms') ($firstInkP95 -le 16.6)
     }
-    if ($null -ne $rebuildP95) {
+    if ($rebuildRelevant -and $null -ne $rebuildP95) {
         Add-Check 'Rebuild p95 <= 16.6 ms' (Format-Value $rebuildP95 ' ms') ($rebuildP95 -le 16.6)
     }
     if ($stressOk) {
@@ -334,12 +355,15 @@ try {
         '',
         "- Dispositivo: $model (Android $androidVersion, SDK $sdkVersion)",
         "- Pantalla: $display",
+        "- Capas: $Layers",
+        "- Zoom: $(if ($Zoom -gt 0) { $Zoom } else { 'auto' })",
+        "- Escala de render: $RenderScale %",
         "- APK: $($apk.Name)",
         "- Lanzamiento: ``am start -W -n $activity``",
         "- PSS: $(Format-Value $pssMb ' MB')",
         "- gfxinfo: janky $jankyText; p50 $(Format-Value $gfxP50 ' ms'); p90 $(Format-Value $gfxP90 ' ms'); p95 $(Format-Value $gfxP95 ' ms'); p99 $(Format-Value $gfxP99 ' ms')",
         "- Metrics: $metricsText",
-        "- Raw: docs/measurements/raw/$timestamp-$Task",
+        "- Raw: $rawRelative",
         '',
         '| Check | Valor | Resultado |',
         '| --- | --- | --- |'
