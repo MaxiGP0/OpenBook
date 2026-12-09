@@ -2,7 +2,7 @@
 
 Cuaderno de notas manuscritas para Android, local y sin nube, pensado para tablets modestas con lápiz capacitivo genérico.
 
-**Estado:** Fase 0A medida en la tablet IT-801B; Fases 1–4 y compuerta 0B completadas (shell, dominio, datos, PDF, backup y recuperación). El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms. La compuerta de palma sigue pendiente del protocolo manual.
+**Estado:** Fase 0A medida en la tablet IT-801B; Fases 1–5 y compuerta 0B completadas (shell, dominio, datos, PDF, backup, recuperación, render e input). El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll. En Fase 5 el rebuild de una página de 100 trazos quedó en 21–24 ms de fondo, la composición en 3–6 ms y el estrés de 10.000 trazos en una sola página en 0,5–1,0 s de fondo. El shell release con R8 arranca en 360–377 ms. La compuerta de palma sigue pendiente del protocolo manual.
 
 ## Fase 0A
 
@@ -18,14 +18,15 @@ El repositorio contiene un esqueleto Android nativo (Kotlin, Gradle 8.11.1, SDK 
 
 Medición destacada (2026-12-09): 5 capas + 75 % de escala, frame p95 22 ms en escritura y scroll, `onDraw` p95 1.5–2.0 ms, commit 5.6 ms, primera tinta 2.0 ms, content peak 35 MB. El rebuild completo de página (55–95 ms) se ejecuta en background; el objetivo de 16.6 ms se revisa en Fase 5. La palma pasiva aún no está validada con el protocolo de 300 intentos por condición.
 
-## Fases 1 a 4 y compuerta 0B
+## Fases 1 a 5 y compuerta 0B
 
 - Shell Compose con `MainActivity`, tema claro/oscuro y `FeatureFlags` (`maxZoom=2`, `renderScale=0.75`); release con R8.
 - Dominio puro sin Android: modelos, `NotebookDocument`, `Selection`, `PdfCrop`, comandos con undo/redo, `CommandStack` de 50, policies de palma/centinela/snap, puertos y servicios de cuadernos/calibración.
 - Capa de datos: SQLite WAL v1 con migración v1→v2, DAOs, mappers CRC, `AssetStore` SHA-256, backup `.openbook` con manifiesto/checksums/dry-run, `TransactionCommandExecutor` con barrera de escritura, settings, calibración y `CrashMarker`.
 - PDF con MuPDF 1.28.5: apertura/cierre serializado, metadatos y límites de 500 páginas/5000 pt/3.6 MP, render 1x/2x, crop, caché de 12 MB y errores tipados; `PdfImportService` copia al AssetStore sin tocar el original.
 - 0B: backup/restore con asset, rechazo de checksum y zip-slip, recuperación de drafts tras cierre sucio, rollback por `restore.marker` y kill real en tres fases de backup/restore, además del kill orquestado (`KillWriterTest` → `am force-stop` → `KillVerifierTest`). `synchronous=NORMAL`; power loss queda fuera de la garantía de v1.
-- Tests: 42 unitarios y 18 instrumentados en la tablet (7 Database, 5 PdfRender, 4 BackupRestore, 2 CrashRecovery), más el kill orquestado y los tres kills reales de backup/restore, todos en verde.
+- Fase 5: render real con `below`/`active`/`above`, builds asíncronos con generación, `StrokePathCache`, resaltador multiply, invalidación por rectángulo sucio y golden tests. `PalmArbiter`/`RootInputGate` cubren palma-primero-lápiz-después, palma durante trazo, dos contactos, chrome, modo guante, TalkBack y filtro apagado. El rebuild de 10.000 trazos en una sola página queda como trabajo de fondo de 0,5–1,0 s; no bloquea la UI.
+- Tests: 52 unitarios y 43 instrumentados en la tablet (18 de 0B + 25 de Fase 5), más el kill orquestado y los tres kills reales de backup/restore, todos en verde.
 
 
 
@@ -41,6 +42,12 @@ Con la tablet conectada y depuración USB autorizada:
 .\scripts\phase0.ps1 -Task autowrite
 .\scripts\phase0.ps1 -Task stress
 .\scripts\phase0.ps1 -Task manual
+```
+
+Compuerta de render e input de Fase 5:
+
+```powershell
+.\scripts\phase5.ps1 -Serial MTK0002608101545230 -MaxWorkers 2
 ```
 
 
@@ -67,6 +74,7 @@ La tablet objetivo es una de 10 pulgadas, 800x1280, 4 GB de RAM y Android 15. El
 - [Design sitemap](docs/designs/SITEMAP.md) — índice de documentos de diseño.
 - [Phase 0A measurements](docs/measurements/phase0.md) — protocolo del spike de input/render y resultados.
 - [Phase 0B measurements](docs/measurements/phase0b.md) — persistencia, PDF, backup, recovery y kill de proceso.
+- [Phase 5 measurements](docs/measurements/phase5.md) — render, input, goldens y rendimiento real.
 
 ## Hardware objetivo
 
@@ -77,7 +85,7 @@ La tablet objetivo es una de 10 pulgadas, 800x1280, 4 GB de RAM y Android 15. El
 
 - Rechazo de palma: pendiente el protocolo manual de 300 intentos por condición en la tablet; el algoritmo no se fija hasta medirlo.
 - Capas y escala: aprobados 5 capas, `renderScale=75%` y zoom máximo 2x tras la compuerta 0A; el fallback a 3 capas sigue disponible.
-- Cold start y rebuild de página: se re-miden en Fase 1 y Fase 5 con el código real, sin el harness sintético.
+- Página con miles de trazos: el rebuild completo se mantiene en background (0,5–1,0 s para 10.000 trazos en una página); si el uso real lo exige, se aplicará tile o `Picture` por capa antes de v1.
 
 ## Licencia
 
@@ -85,4 +93,4 @@ OpenBook se distribuye bajo GNU AGPL-3.0 por el uso de MuPDF. Ver [LICENSE](LICE
 
 ## English summary
 
-OpenBook is a local-first Android handwriting notebook for low-end tablets with a passive capacitive stylus. The technical design is complete and Phase 0A (input/render/memory spike) is implemented; tablet measurements are pending. See the concept brief for scope, risks and decisions, and `docs/measurements/phase0.md` for the spike protocol.
+OpenBook is a local-first Android handwriting notebook for low-end tablets with a passive capacitive stylus. The technical design is complete, and Phases 0A, 0B and 1–5 are implemented and measured on the target tablet (domain, SQLite/assets/backup, MuPDF, render and input). See the concept brief for scope and risks, and `docs/measurements/phase0.md`, `phase0b.md` and `phase5.md` for the measurements.

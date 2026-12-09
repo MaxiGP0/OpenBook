@@ -9,6 +9,11 @@
             android:label="@string/spike_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.OpenBookSpike" />
+
+        <activity
+            android:name=".render.input.GateHostActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 
 </manifest>
