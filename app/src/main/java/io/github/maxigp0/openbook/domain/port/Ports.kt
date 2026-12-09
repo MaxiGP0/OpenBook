@@ -94,8 +94,8 @@ data class BackupResult(val path: String, val byteSize: Long)
 data class RestoreResult(val success: Boolean, val message: String)
 
 interface BackupPort {
-    suspend fun backup(): BackupResult
-    suspend fun restore(sourcePath: String): RestoreResult
+    suspend fun backup(): Result<BackupResult>
+    suspend fun restore(sourcePath: String): Result<RestoreResult>
 }
 
 interface ClockPort {

@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "appBuild": "0.1.0-test",
+  "createdAt": 1700000000000,
+  "notebooks": [
+    {
+      "id": "nb1",
+      "title": "Test notebook",
+      "folderId": null,
+      "pageCount": 1
+    }
+  ],
+  "assets": [
+    {
+      "hash": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "mime": "image/png",
+      "byteSize": 3,
+      "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  ],
+  "counts": {
+    "notebooks": 1,
+    "pages": 1,
+    "layers": 1,
+    "elements": 1,
+    "assets": 1
+  }
+}
