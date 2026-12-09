@@ -26,11 +26,11 @@ class StylusCalibrationView(context: Context) : View(context) {
         0.94f to 0.36f,
         0.06f to 0.64f,
         0.36f to 0.64f,
-        0.64f to 0.64f,
+        0.56f to 0.61f,
         0.94f to 0.64f,
         0.06f to 0.92f,
         0.36f to 0.92f,
-        0.64f to 0.92f,
+        0.56f to 0.87f,
         0.94f to 0.92f
     )
     private val targets = ArrayList<Point>(16)
