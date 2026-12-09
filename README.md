@@ -2,7 +2,7 @@
 
 Cuaderno de notas manuscritas para Android, local y sin nube, pensado para tablets modestas con lápiz capacitivo genérico.
 
-**Estado:** Fase 0A medida en la tablet IT-801B y Fase 1 (shell vacío) completada. El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms; la compuerta de palma sigue pendiente del protocolo manual.
+**Estado:** Fase 0A medida en la tablet IT-801B, Fase 1 (shell vacío) y Fase 2 (dominio puro) completadas. El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms. La compuerta de palma sigue pendiente del protocolo manual.
 
 ## Fase 0A
 
@@ -17,6 +17,13 @@ El repositorio contiene un esqueleto Android nativo (Kotlin, Gradle 8.11.1, SDK 
 - `scripts/make_fixtures.ps1` descarga Noto Sans, genera PDF/PNG de prueba y verifica hashes.
 
 Medición destacada (2026-12-09): 5 capas + 75 % de escala, frame p95 22 ms en escritura y scroll, `onDraw` p95 1.5–2.0 ms, commit 5.6 ms, primera tinta 2.0 ms, content peak 35 MB. El rebuild completo de página (55–95 ms) se ejecuta en background; el objetivo de 16.6 ms se revisa en Fase 5. La palma pasiva aún no está validada con el protocolo de 300 intentos por condición.
+
+## Fase 1 y Fase 2
+
+- Shell Compose con `MainActivity`, tema claro/oscuro y `FeatureFlags` (`maxZoom=2`, `renderScale=0.75`); release con R8.
+- Dominio puro sin Android: modelos, `NotebookDocument`, `Selection`, `PdfCrop`, comandos con undo/redo, `CommandStack` de 50, policies de palma/centinela/snap, puertos y servicios de cuadernos/calibración.
+- Tests: `CommandStackTest`, `PageOrderTest`, `PageAppendPolicyTest`, `ShapeSnapPolicyTest`, `CalibrationTest`, `TransformTest`; 33 tests en total.
+
 
 Build y verificación de permisos:
 
