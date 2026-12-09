@@ -2,6 +2,10 @@ package io.github.maxigp0.openbook.data.settings
 
 import io.github.maxigp0.openbook.data.db.SettingsDao
 import io.github.maxigp0.openbook.domain.model.PageId
+import io.github.maxigp0.openbook.domain.model.StylusCalibration
+import io.github.maxigp0.openbook.util.AppJson
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -11,7 +15,8 @@ data class AppSettings(
     val handednessLeft: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
-    val lastPageId: PageId? = null
+    val lastPageId: PageId? = null,
+    val stylusCalibration: StylusCalibration? = null
 )
 
 class SettingsRepository(private val dao: SettingsDao) {
@@ -19,7 +24,14 @@ class SettingsRepository(private val dao: SettingsDao) {
         handednessLeft = dao.get(KEY_HANDEDNESS)?.toBooleanStrictOrNull() ?: false,
         theme = enum(dao.get(KEY_THEME), ThemeMode.SYSTEM),
         language = enum(dao.get(KEY_LANGUAGE), AppLanguage.SYSTEM),
-        lastPageId = dao.get(KEY_LAST_PAGE)?.takeIf { it.isNotBlank() }?.let(::PageId)
+        lastPageId = dao.get(KEY_LAST_PAGE)?.takeIf { it.isNotBlank() }?.let(::PageId),
+        stylusCalibration = dao.get(KEY_STYLUS_CALIBRATION)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { encoded ->
+                runCatching {
+                    AppJson.instance.decodeFromString<StylusCalibration>(encoded)
+                }.getOrNull()
+            }
     )
 
     suspend fun setHandednessLeft(left: Boolean) {
@@ -42,6 +54,14 @@ class SettingsRepository(private val dao: SettingsDao) {
         }
     }
 
+    suspend fun setStylusCalibration(calibration: StylusCalibration?) {
+        dao.put(
+            KEY_STYLUS_CALIBRATION,
+            if (calibration == null || calibration.isIdentity) ""
+            else AppJson.instance.encodeToString(calibration)
+        )
+    }
+
     private inline fun <reified T : Enum<T>> enum(value: String?, default: T): T =
         value?.let { runCatching { enumValueOf<T>(it.uppercase()) }.getOrNull() } ?: default
 
@@ -50,5 +70,6 @@ class SettingsRepository(private val dao: SettingsDao) {
         const val KEY_THEME = "theme"
         const val KEY_LANGUAGE = "language"
         const val KEY_LAST_PAGE = "last_page_id"
+        const val KEY_STYLUS_CALIBRATION = "stylus_calibration"
     }
 }

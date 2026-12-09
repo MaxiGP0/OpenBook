@@ -63,6 +63,7 @@ class PageCanvasView @JvmOverloads constructor(
 
     private val pageRect = RectF()
     private val dirtyRect = RectF()
+    private val screenLocation = IntArray(2)
     private val visibleIndices = IntArray(3)
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val borderPaint = Paint().apply {
@@ -300,7 +301,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.pageRect(index, pageRect)
         liveRadius = (liveStyle.widthPt / data.pageSize.widthPt * pageRect.width() / 2f)
             .coerceAtLeast(1.5f) + 2f
-        addPoint(event.getX(0), event.getY(0), data)
+        addPoint(calibratedX(event, 0), calibratedY(event, 0), data)
         invalidateDirty()
     }
 
@@ -342,7 +343,7 @@ class PageCanvasView @JvmOverloads constructor(
                 .coerceAtLeast(1.5f) + 2f
         }
         ribbon.pageRect(ribbon.activeIndex(), pageRect)
-        addPoint(event.getX(bestIndex), event.getY(bestIndex), data)
+        addPoint(calibratedX(event, bestIndex), calibratedY(event, bestIndex), data)
         invalidateDirty()
     }
 
@@ -351,9 +352,13 @@ class PageCanvasView @JvmOverloads constructor(
         if (index < 0) return
         val data = activeData ?: return
         for (history in 0 until event.historySize) {
-            addPoint(event.getHistoricalX(index, history), event.getHistoricalY(index, history), data)
+            addPoint(
+                calibratedHistoricalX(event, index, history),
+                calibratedHistoricalY(event, index, history),
+                data
+            )
         }
-        addPoint(event.getX(index), event.getY(index), data)
+        addPoint(calibratedX(event, index), calibratedY(event, index), data)
         invalidateDirty()
     }
 
@@ -568,24 +573,51 @@ class PageCanvasView @JvmOverloads constructor(
         canvas.drawRect(pageRect, placeholderPaint)
     }
 
+    private fun calibratedX(event: MotionEvent, index: Int): Float =
+        calibratedPoint(event.getX(index), event.getY(index)).x
+
+    private fun calibratedY(event: MotionEvent, index: Int): Float =
+        calibratedPoint(event.getX(index), event.getY(index)).y
+
+    private fun calibratedHistoricalX(event: MotionEvent, index: Int, history: Int): Float =
+        calibratedPoint(
+            event.getHistoricalX(index, history),
+            event.getHistoricalY(index, history)
+        ).x
+
+    private fun calibratedHistoricalY(event: MotionEvent, index: Int, history: Int): Float =
+        calibratedPoint(
+            event.getHistoricalX(index, history),
+            event.getHistoricalY(index, history)
+        ).y
+
+    private fun calibratedPoint(localX: Float, localY: Float): Point {
+        val calibration = controller?.stylusCalibration ?: return Point(localX, localY)
+        getLocationOnScreen(screenLocation)
+        val mapped = calibration.map(
+            Point(localX + screenLocation[0], localY + screenLocation[1])
+        )
+        return Point(mapped.x - screenLocation[0], mapped.y - screenLocation[1])
+    }
+
     private fun centroidX(event: MotionEvent): Float {
         if (event.pointerCount == 0) return 0f
         var sum = 0f
-        for (index in 0 until event.pointerCount) sum += event.getX(index)
+        for (index in 0 until event.pointerCount) sum += calibratedX(event, index)
         return sum / event.pointerCount
     }
 
     private fun centroidY(event: MotionEvent): Float {
         if (event.pointerCount == 0) return 0f
         var sum = 0f
-        for (index in 0 until event.pointerCount) sum += event.getY(index)
+        for (index in 0 until event.pointerCount) sum += calibratedY(event, index)
         return sum / event.pointerCount
     }
 
     private fun span(event: MotionEvent): Float {
         if (event.pointerCount < 2) return 0f
-        val dx = event.getX(0) - event.getX(1)
-        val dy = event.getY(0) - event.getY(1)
+        val dx = calibratedX(event, 0) - calibratedX(event, 1)
+        val dy = calibratedY(event, 0) - calibratedY(event, 1)
         return kotlin.math.sqrt(dx * dx + dy * dy)
     }
 

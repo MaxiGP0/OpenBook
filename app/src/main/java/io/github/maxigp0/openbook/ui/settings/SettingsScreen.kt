@@ -46,6 +46,7 @@ fun SettingsScreen(
     onTheme: (ThemeMode) -> Unit,
     onLanguage: (AppLanguage) -> Unit,
     onCalibration: () -> Unit,
+    onStylusCalibration: () -> Unit,
     onDiagnostics: () -> Unit,
     onAbout: () -> Unit,
     onRecovery: () -> Unit,
@@ -147,6 +148,9 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onCalibration) { Text(stringResource(R.string.action_calibrate)) }
                         OutlinedButton(onClick = onResetCalibration) { Text(stringResource(R.string.action_reset_calibration)) }
+                    }
+                    OutlinedButton(onClick = onStylusCalibration) {
+                        Text(stringResource(R.string.stylus_calibration_title))
                     }
                 }
             }

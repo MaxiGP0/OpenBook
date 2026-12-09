@@ -36,6 +36,7 @@ import io.github.maxigp0.openbook.ui.settings.RecoveryScreen
 import io.github.maxigp0.openbook.ui.settings.RecoveryViewModel
 import io.github.maxigp0.openbook.ui.settings.SettingsScreen
 import io.github.maxigp0.openbook.ui.settings.SettingsViewModel
+import io.github.maxigp0.openbook.ui.settings.StylusCalibrationScreen
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF2456A6),
@@ -189,6 +190,7 @@ fun OpenBookApp(container: AppContainer) {
                     onTheme = settingsViewModel::setTheme,
                     onLanguage = settingsViewModel::setLanguage,
                     onCalibration = { route = AppRoute.Calibration },
+                    onStylusCalibration = { route = AppRoute.StylusCalibration },
                     onDiagnostics = { route = AppRoute.Diagnostics },
                     onAbout = { route = AppRoute.About },
                     onRecovery = { route = AppRoute.Recovery },
@@ -203,6 +205,11 @@ fun OpenBookApp(container: AppContainer) {
                     state = settingsState,
                     onBack = { route = AppRoute.Settings },
                     onReset = settingsViewModel::resetCalibration
+                )
+
+                AppRoute.StylusCalibration -> StylusCalibrationScreen(
+                    container = container,
+                    onBack = { route = AppRoute.Settings }
                 )
 
                 AppRoute.Diagnostics -> {

@@ -120,6 +120,7 @@ class PageCanvasViewTest {
         override var activePageId: PageId? = document.pageOrder.first()
             private set
         override var activeLayerId: LayerId? = LayerId("active")
+        override val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration? = null
         private var currentTool: Tool = Tool.PEN
         override val tool: Tool get() = currentTool
         override var palmFilterEnabled: Boolean = true

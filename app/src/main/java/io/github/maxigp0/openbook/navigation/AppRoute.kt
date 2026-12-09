@@ -9,6 +9,7 @@ sealed interface AppRoute {
     data object Settings : AppRoute
     data object Diagnostics : AppRoute
     data object Calibration : AppRoute
+    data object StylusCalibration : AppRoute
     data object About : AppRoute
     data object Recovery : AppRoute
 }

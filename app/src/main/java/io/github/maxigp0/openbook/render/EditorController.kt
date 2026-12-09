@@ -39,6 +39,7 @@ interface EditorController {
     val activeLayerId: LayerId?
     val tool: Tool
     val palmFilterEnabled: Boolean
+    val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration?
 
     fun setDocument(document: NotebookDocument)
     fun setTool(tool: Tool)

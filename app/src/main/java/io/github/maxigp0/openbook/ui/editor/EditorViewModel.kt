@@ -47,8 +47,8 @@ data class EditorUiState(
     val activePageIndex: Int = 0,
     val activeLayerId: LayerId? = null,
     val tool: Tool = Tool.PEN,
-    val saveState: SaveState = SaveState.Saved,
-    val canUndo: Boolean = false,
+    val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration? = null,
+    val saveState: SaveState = SaveState.Saved,    val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val cacheEpoch: Int = 0,
     val exporting: Boolean = false,
@@ -111,7 +111,12 @@ class EditorViewModel(private val container: AppContainer) {
                 pages = PageDao(container.database.writableDatabase).all(id)
             }
             val loaded = load(notebook, pages)
-            mutableState.value = loaded.copy(loading = false, activePageIndex = 0)
+            val settings = runCatching { container.settingsRepository.load() }.getOrNull()
+            mutableState.value = loaded.copy(
+                loading = false,
+                activePageIndex = 0,
+                stylusCalibration = settings?.stylusCalibration
+            )
             pickActiveLayer(0)
         }
     }

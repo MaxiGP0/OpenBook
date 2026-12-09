@@ -173,4 +173,14 @@
     <string name="error_export_pdf">No se pudo exportar el PDF</string>
     <string name="error_erase">No se pudo borrar</string>
     <string name="error_text_save">No se pudo insertar el texto</string>
-</resources>
+    <string name="stylus_calibration_title">Calibración del lápiz</string>
+    <string name="stylus_calibration_help">Toca los cinco puntos numerados con el lápiz, en orden. Sujeta el lápiz como al escribir. La corrección se guarda solo para OpenBook en esta tablet.</string>
+    <string name="stylus_calibration_current">Calibración guardada: %1$s</string>
+    <string name="stylus_calibration_yes">sí</string>
+    <string name="stylus_calibration_no">no</string>
+    <string name="stylus_calibration_residual">Error máximo: %1$.1f px · RMS: %2$.1f px</string>
+    <string name="stylus_calibration_reset">Reiniciar puntos</string>
+    <string name="stylus_calibration_save">Guardar calibración</string>
+    <string name="stylus_calibration_clear">Borrar calibración</string>
+    <string name="stylus_calibration_saved">Calibración guardada. Abre un cuaderno para usarla.</string>
+    <string name="stylus_calibration_removed">Calibración borrada.</string></resources>

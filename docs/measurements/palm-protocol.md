@@ -11,6 +11,18 @@ Objetivo: validar el rechazo de palma con lápiz capacitivo pasivo y cerrar la
 - Anotar si hay protector de pantalla y qué mano se usa.
 - Hacer primero una sesión piloto de 10-15 minutos; no empezar por los 300.
 
+## Calibración del lápiz en OpenBook
+
+Si el lápiz escribe desplazado respecto a la punta (y otras apps también lo
+hacen), abrir **Ajustes → Calibración del lápiz**. Tocar los cinco puntos
+numerados con el lápiz, en orden y con la inclinación normal de escritura, y
+guardar. La corrección es una transformación afín por tablet y solo afecta al
+canvas de OpenBook; no cambia el resto del sistema.
+
+Si el error es enorme o cambia según la inclinación, no es un offset estable:
+repetir la calibración o probar otro lápiz/protector. Para borrar la corrección,
+usar **Borrar calibración** en la misma pantalla.
+
 ## Valores en vivo
 
 Abrir **Ajustes → Calibrar** (o **Settings → Calibrate**). La pantalla muestra
