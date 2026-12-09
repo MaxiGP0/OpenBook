@@ -47,6 +47,7 @@ fun StylusCalibrationScreen(
     var current by remember { mutableStateOf<StylusCalibration?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf(0 to 9) }
 
     LaunchedEffect(Unit) {
         current = withContext(Dispatchers.IO) {
@@ -64,6 +65,7 @@ fun StylusCalibrationScreen(
                         fit = null
                         message = null
                         error = null
+                        progress = 0 to 9
                         view?.reset()
                     }) { Text(stringResource(R.string.stylus_calibration_reset)) }
                 }
@@ -101,6 +103,10 @@ fun StylusCalibrationScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            Text(
+                stringResource(R.string.stylus_calibration_progress, progress.first, progress.second),
+                style = MaterialTheme.typography.bodySmall
+            )
             Text(message ?: error ?: "", style = MaterialTheme.typography.bodySmall)
             Column(
                 modifier = Modifier
@@ -117,6 +123,9 @@ fun StylusCalibrationScreen(
                                 error = null
                             }
                             calibrationView.onError = { result -> error = result }
+                            calibrationView.onProgress = { done, total ->
+                                progress = done to total
+                            }
                         }
                     }
                 )

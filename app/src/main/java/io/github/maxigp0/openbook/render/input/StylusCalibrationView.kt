@@ -17,13 +17,17 @@ import io.github.maxigp0.openbook.domain.model.Point
 class StylusCalibrationView(context: Context) : View(context) {
     private val fractions = listOf(
         0.12f to 0.18f,
+        0.50f to 0.18f,
         0.88f to 0.18f,
+        0.12f to 0.50f,
         0.50f to 0.50f,
+        0.88f to 0.50f,
         0.12f to 0.82f,
+        0.50f to 0.82f,
         0.88f to 0.82f
     )
-    private val targets = ArrayList<Point>(5)
-    private val raws = ArrayList<Point>(5)
+    private val targets = ArrayList<Point>(9)
+    private val raws = ArrayList<Point>(9)
     private val location = IntArray(2)
     private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -43,9 +47,11 @@ class StylusCalibrationView(context: Context) : View(context) {
 
     var onFinished: ((StylusCalibrationFit) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
+    var onProgress: ((Int, Int) -> Unit)? = null
 
     fun reset() {
         raws.clear()
+        onProgress?.invoke(0, fractions.size)
         invalidate()
     }
 
@@ -55,6 +61,7 @@ class StylusCalibrationView(context: Context) : View(context) {
         if (event.actionMasked != MotionEvent.ACTION_DOWN) return true
         if (raws.size >= fractions.size) return true
         raws.add(Point(event.rawX, event.rawY))
+        onProgress?.invoke(raws.size, fractions.size)
         invalidate()
         if (raws.size == fractions.size) {
             val fit = StylusCalibrationSolver.solve(targets, raws)

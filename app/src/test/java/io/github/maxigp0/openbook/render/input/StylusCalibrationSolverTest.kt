@@ -40,4 +40,31 @@ class StylusCalibrationSolverTest {
             assertEquals(target.y, mapped.y, 2f)
         }
     }
+
+    @Test
+    fun ninePointsCorrectQuadraticEdgeWarp() {
+        val grid = ArrayList<Point>(9)
+        for (row in 0 until 3) {
+            for (column in 0 until 3) {
+                grid.add(Point(100f + column * 300f, 150f + row * 400f))
+            }
+        }
+        val raws = grid.map { point ->
+            val dx = (point.x - 400f) / 400f
+            val dy = (point.y - 550f) / 450f
+            Point(
+                point.x + 28f * dx * dx + 10f * dy,
+                point.y + 22f * dy * dy - 8f * dx
+            )
+        }
+        val fit = StylusCalibrationSolver.solve(grid, raws)
+        assertNotNull(fit)
+        fit!!
+        grid.forEachIndexed { index, target ->
+            val mapped = fit.calibration.map(raws[index])
+            assertEquals(target.x, mapped.x, 2f)
+            assertEquals(target.y, mapped.y, 2f)
+        }
+        assertTrue(fit.maxResidualPx < 2f)
+    }
 }

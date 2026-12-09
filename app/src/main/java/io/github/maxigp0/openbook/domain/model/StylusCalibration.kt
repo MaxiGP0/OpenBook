@@ -4,7 +4,13 @@ import kotlinx.serialization.Serializable
 
 /**
  * Device-specific correction from raw touchscreen coordinates to screen
- * coordinates: x' = a*x + b*y + c, y' = d*x + e*y + f.
+ * coordinates. The first six terms are affine; the last six add quadratic
+ * warping for panels whose error grows near an edge.
+ *
+ * x' = a*x + b*y + c + g*x² + h*x*y + i*y²
+ * y' = d*x + e*y + f + j*x² + k*x*y + l*y²
+ *
+ * Older affine calibrations decode with the quadratic terms at zero.
  */
 @Serializable
 data class StylusCalibration(
@@ -13,15 +19,28 @@ data class StylusCalibration(
     val c: Float = 0f,
     val d: Float = 0f,
     val e: Float = 1f,
-    val f: Float = 0f
+    val f: Float = 0f,
+    val g: Float = 0f,
+    val h: Float = 0f,
+    val i: Float = 0f,
+    val j: Float = 0f,
+    val k: Float = 0f,
+    val l: Float = 0f
 ) {
-    fun map(point: Point): Point = Point(
-        a * point.x + b * point.y + c,
-        d * point.x + e * point.y + f
-    )
+    fun map(point: Point): Point {
+        val x = point.x
+        val y = point.y
+        val x2 = x * x
+        val xy = x * y
+        val y2 = y * y
+        return Point(
+            a * x + b * y + c + g * x2 + h * xy + i * y2,
+            d * x + e * y + f + j * x2 + k * xy + l * y2
+        )
+    }
 
     val isIdentity: Boolean
-        get() = a == 1f && b == 0f && c == 0f && d == 0f && e == 1f && f == 0f
+        get() = this == IDENTITY
 
     companion object {
         val IDENTITY = StylusCalibration()
