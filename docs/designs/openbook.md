@@ -432,7 +432,7 @@ Medición en la tablet objetivo IT-801B (800×1280, 4 GB, panel 60 Hz, Android 1
 - **Memoria:** el stress de 72 MB de contenido + 20 MB transitorio pasa. Con 5 capas y 75% el pico de contenido fue 35 MB; a 2x, 44.9 MB. El presupuesto no es el límite.
 - **Render:** 5 capas al 75% dieron frame p95 22 ms (p90 16 ms) en escritura y scroll, `onDraw` p95 1.5–2.0 ms, commit 5.6 ms y primera tinta 2.0 ms. Con 5 capas al 100% el scroll subió a 61 ms p95; con 3 capas al 100% quedó en 26 ms pero el pico de contenido subió a 62 MB. A 2x el frame p95 fue 29 ms.
 - **Rebuild:** una página completa tarda 55–95 ms (79–124 ms p95 con 5 muestras); se ejecuta en background y no bloquea `onDraw`. El objetivo de 16.6 ms se reserva para el hilo de UI; el rebuild completo queda en ≤100 ms hasta que Fase 5 evalúe tiles o paths cacheados.
-- **Cold start:** 1.33–1.49 s en el harness, que incluye ~250 ms de generación sintética y la barra de debug. Se re-mide en el shell de Fase 1, que es la definición operacional de §6.
+- **Cold start:** 1.33–1.49 s en el harness, que incluye ~250 ms de generación sintética y la barra de debug. El shell de Fase 1 en release con R8 midió 360–377 ms en frío; el mismo shell en debug midió 3.9–4.1 s. La métrica de producto se toma del release y la Library real se re-mide en Fase 6.
 - **Highlighter:** el test multiply usa 3.5 MB transitorios y no bloquea la escritura normal.
 - **Palma:** la prueba manual de 300 intentos por condición sigue pendiente; la compuerta 0A no se cierra hasta completarla.
 

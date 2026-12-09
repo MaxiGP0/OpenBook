@@ -112,7 +112,7 @@ Dispositivo: IT-801B, 800×1280, 4 GB, Android 15 reportado (SDK 29), densidad 1
 - **Escritura:** `onDraw` 1.5–2.2 ms, commit 5.5–6.4 ms y primera tinta 2.0 ms. El frame p95 de 22–23 ms (p90 16 ms en `gfxinfo`) no llega a 16.6 ms; el límite está en GPU/compositor, no en el canvas.
 - **Scroll:** la construcción síncrona de cachés causaba 150 ms p95. Con builds asíncronos y precarga de vecinos bajó a 22–61 ms según capas/escala. 5 capas al 100 % sigue siendo inviable; 5 capas al 75 % o 3 capas al 100 % son las opciones.
 - **Rebuild:** una página completa tarda 55–95 ms en dibujarse (79–124 ms p95 con 5 muestras). El objetivo de 16.6 ms no se cumple en esta tablet; el hilo de UI ya no se bloquea (`onDraw` 1.5–2.2 ms) gracias a los builds asíncronos. Hay que relajar el objetivo a "rebuild de fondo ≤60 ms" o seguir optimizando (paths cacheados, tiles, menos capas).
-- **Cold start:** 1.33–1.49 s. El harness sintético aporta ~250 ms (`harnessGenMs`) y la barra de debug con ~25 botones añade inflado/layout; no es representativo del shell de producción. Se debe re-medir en Fase 1.
+- **Cold start:** 1.33-1.49 s en el harness, que incluye ~250 ms de generación sintética y la barra de debug con ~25 botones. El shell de Fase 1 en release con R8 midió 360-377 ms en frío; el mismo shell en debug midió 3.9-4.1 s. La métrica de producto se toma del release; la Library real se re-mide en Fase 6.
 - **Highlighter:** la pasada multiply usa 3.5 MB transitorios y tarda ~458 ms por 1.000 trazos de resaltador; no bloquea la escritura normal.
 - **Palma:** pendiente el protocolo manual de 300 intentos por condición. Es la única compuerta que no se puede cerrar con datos automáticos.
 

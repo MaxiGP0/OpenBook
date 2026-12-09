@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -15,11 +16,23 @@ android {
         versionName = "0.1.0-phase0a"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("boolean", "FEATURE_LASSO_ROTATION", "true")
+        buildConfigField("boolean", "FEATURE_TEXT_ROTATION", "true")
+        buildConfigField("boolean", "FEATURE_EXTRA_LAYERS", "true")
+        buildConfigField("float", "FEATURE_MAX_ZOOM", "2.0f")
+        buildConfigField("float", "FEATURE_RENDER_SCALE", "0.75f")
+        buildConfigField("int", "FEATURE_PAGE_CAP", "0")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
@@ -42,6 +55,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         buildConfig = true
     }
 
@@ -52,5 +66,13 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    debugImplementation(libs.compose.ui.tooling)
+
     testImplementation(libs.junit)
 }

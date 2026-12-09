@@ -6,13 +6,9 @@
             android:name=".spike.SpikeActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
-            android:label="@string/app_name"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:label="@string/spike_name"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.OpenBookSpike" />
     </application>
 
 </manifest>

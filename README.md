@@ -2,7 +2,7 @@
 
 Cuaderno de notas manuscritas para Android, local y sin nube, pensado para tablets modestas con lápiz capacitivo genérico.
 
-**Estado:** Fase 0A medida en la tablet IT-801B. El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). La compuerta de palma sigue pendiente del protocolo manual. Todavía no hay app de usuario.
+**Estado:** Fase 0A medida en la tablet IT-801B y Fase 1 (shell vacío) completada. El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms; la compuerta de palma sigue pendiente del protocolo manual.
 
 ## Fase 0A
 
