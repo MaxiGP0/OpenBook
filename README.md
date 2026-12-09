@@ -63,9 +63,9 @@ La tablet objetivo es una de 10 pulgadas, 800x1280, 4 GB de RAM y Android 15. El
 
 ## Decisiones abiertas
 
-- Viabilidad del rechazo de palma: se mide con el lápiz real antes de fijar el algoritmo.
-- Límite de capas: cinco con fallback a tres según el spike de rendimiento.
-- Recortes de alcance si la Fase 0 o la Fase 2 no cumplen los presupuestos.
+- Rechazo de palma: pendiente el protocolo manual de 300 intentos por condición en la tablet; el algoritmo no se fija hasta medirlo.
+- Capas y escala: aprobados 5 capas, `renderScale=75%` y zoom máximo 2x tras la compuerta 0A; el fallback a 3 capas sigue disponible.
+- Cold start y rebuild de página: se re-miden en Fase 1 y Fase 5 con el código real, sin el harness sintético.
 
 ## Licencia
 

@@ -16,7 +16,7 @@ param(
     [int]$DurationSeconds = 60,
     [int]$Layers = 5,
     [double]$Zoom = 0,
-    [int]$RenderScale = 100,
+    [int]$RenderScale = 75,
     [string]$Serial = '',
     [switch]$SkipBuild,
     [switch]$SkipInstall,
@@ -185,7 +185,7 @@ try {
     if ($Zoom -gt 0) {
         $amArguments += @('--ef', 'zoom', "$Zoom")
     }
-    if ($RenderScale -ne 100) {
+    if ($RenderScale -gt 0) {
         $amArguments += @('--ei', 'renderscale', "$RenderScale")
     }
 
@@ -227,7 +227,7 @@ try {
     $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $rawDir = Join-Path $repo "docs/measurements/raw/$timestamp-$Task-L$Layers"
     if ($Zoom -gt 0) { $rawDir = "$rawDir-Z$Zoom" }
-    if ($RenderScale -ne 100) { $rawDir = "$rawDir-R$RenderScale" }
+    if ($RenderScale -ne 75) { $rawDir = "$rawDir-R$RenderScale" }
     New-Item -ItemType Directory -Force -Path $rawDir | Out-Null
     $rawRelative = $rawDir.Replace($repo.TrimEnd('\') + '\', '').Replace('\', '/')
 

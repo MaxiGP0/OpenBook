@@ -160,12 +160,7 @@ class SpikeActivity : Activity() {
             updateButtons()
         }
         zoomButton = addButton(row, "Zoom 1x") {
-            val next = when {
-                canvas.zoom < 1.5f -> 2f
-                canvas.zoom < 3f -> 4f
-                else -> 1f
-            }
-            canvas.setZoom(next)
+            canvas.setZoom(if (canvas.zoom < 1.5f) 2f else 1f)
             updateButtons()
         }
         renderScaleButton = addButton(row, "Scale 100") {
@@ -300,7 +295,7 @@ class SpikeActivity : Activity() {
         if (zoom >= 1f) {
             canvas.setZoom(zoom)
         }
-        val renderScale = intent.getIntExtra(EXTRA_RENDERSCALE, 100)
+        val renderScale = intent.getIntExtra(EXTRA_RENDERSCALE, 75)
         if (renderScale in 50..200) {
             canvas.setRenderScale(renderScale)
         }

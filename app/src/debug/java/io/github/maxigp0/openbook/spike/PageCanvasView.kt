@@ -96,7 +96,7 @@ class PageCanvasView @JvmOverloads constructor(
 
     var zoom = 1f
         private set
-    var renderScalePercent = 100
+    var renderScalePercent = 75
         private set
     var palmThreshold = 0.12f
     val isAutoWriteActive: Boolean
@@ -138,7 +138,7 @@ class PageCanvasView @JvmOverloads constructor(
 
     fun setZoom(value: Float) {
         val oldScale = if (zoom >= 1.5f) 200 else renderScalePercent
-        zoom = value.coerceIn(1f, 4f)
+        zoom = value.coerceIn(1f, 2f)
         ribbon.zoom = zoom
         if (zoom <= 1.01f) ribbon.panX = 0f
         ribbon.clamp()
@@ -1010,7 +1010,7 @@ class PageCanvasView @JvmOverloads constructor(
     private fun applyZoom(value: Float) {
         if (abs(value - zoom) < 0.001f) return
         val oldScale = if (zoom >= 1.5f) 200 else renderScalePercent
-        zoom = value.coerceIn(1f, 4f)
+        zoom = value.coerceIn(1f, 2f)
         ribbon.zoom = zoom
         if (zoom <= 1.01f) ribbon.panX = 0f
         ribbon.clamp()

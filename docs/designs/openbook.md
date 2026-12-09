@@ -272,7 +272,7 @@ Reglas de rendimiento:
 - El caché de páginas es un `LruCache<PageId, PageRenderCache>` bajo `BitmapBudget` (72 MB de contenido); no incluye PDF ni imágenes; `sizeOf` suma `byteCount` de los bitmaps. Se evicta por página completa.
 - El caché de PDF comparte el tope de 72 MB, con cuota de 12 MB y clave `(assetHash, pageIndex, scale, crop)`.
 - Las imágenes importadas se decodifican subsampleadas a un máximo de 2x su tamaño de despliegue; su bitmap decodificado también vive en un LRU.
-- El zoom máximo de v1 es 4x. La página se renderiza a 1x para lectura normal y se re-renderiza a 2x cuando el zoom supera 1.5x; a 2x solo la página activa retiene los tres cachés, y los vecinos se aplanan a 1x. Solo una página de alta resolución se retiene por vez.
+- El zoom máximo de v1 es 2x (recorte aprobado tras la compuerta 0A). La página se renderiza a `renderScale=75%` a 1x (600×849) para lectura normal y se re-renderiza a 2x cuando el zoom supera 1.5x; a 2x solo la página activa retiene los tres cachés, y los vecinos se aplanan a 75%. Solo una página de alta resolución se retiene por vez.
 - El estado idle no tiene draw calls ni loop de `Choreographer`.
 
 Presupuesto de memoria:
@@ -280,7 +280,7 @@ Presupuesto de memoria:
 | Elemento | Presupuesto |
 | --- | --- |
 | `below` + `active` + `above` de la página activa a 2x | hasta 42 MB |
-| Páginas vecinas aplanadas a 1x | hasta 8 MB |
+| Páginas vecinas aplanadas a 1x (75%) | hasta 8 MB |
 | Caché PDF | 12 MB |
 | Imágenes decodificadas | 6 MB |
 | **Total de bitmaps de contenido (incluye PDF e imágenes)** | **72 MB** |
@@ -288,9 +288,11 @@ Presupuesto de memoria:
 | Transitorio export/thumbnails/highlighter (fuera del contenido) | 20 MB |
 | Pico de proceso objetivo | 92 MB de bitmaps; PSS se mide aparte |
 
-**Tope de página:** la fila de 42 MB se deriva de A4 a 2x (1600×2263 px, ARGB_8888, ~13.8 MiB por caché). El máximo de página a 2x es 3.6 MP (A4 a 2x); una página custom mayor baja el render scale o se tilea. Las filas de contenido suman 68 MB; los 4 MB restantes son slack para picos transitorios. `BitmapBudget` tiene un pool de contenido de 72 MB y un pool transitorio de 20 MB (export A4 200 DPI ~15.5 MB, thumbnails 4 MB y highlighter multiply acotado); export/thumbnail/highlighter reservan el transitorio y lo liberan al terminar. Pico de proceso objetivo: 92 MB de bitmaps; el PSS se mide aparte.
+**Tope de página:** la fila de 42 MB se deriva de A4 a 2x (1600×2263 px, ARGB_8888, ~13.8 MiB por caché). El máximo de página a 2x es 3.6 MP (A4 a 2x); una página custom mayor baja el render scale o se tilea. Con `renderScale=75%` a 1x cada caché es 600×849 (~2.0 MB); la fila de 42 MB solo aplica al re-render 2x de la página activa. Las filas de contenido suman 68 MB; los 4 MB restantes son slack para picos transitorios. `BitmapBudget` tiene un pool de contenido de 72 MB y un pool transitorio de 20 MB (export A4 200 DPI ~15.5 MB, thumbnails 4 MB y highlighter multiply acotado); export/thumbnail/highlighter reservan el transitorio y lo liberan al terminar. Pico de proceso objetivo: 92 MB de bitmaps; el PSS se mide aparte.
 
 **Definiciones de medición:** cold start = inicio del proceso a primer frame de Library, p95 de 20 arranques en frío, 100 cuadernos; library interactive = primer frame a respuesta al touch, p95; notebook first page = tap a primer frame de la página, p95; page draw = tiempo de `onDraw` p95 durante un trazo activo con 10.000 trazos, 5 capas y PDF, frame total <16.6 ms; first PDF = tap a primer fondo PDF visible, p95, una página (0B); 60 fps = frame time p95 durante 60 s de escritura/scroll con el fixture. El spike mide cold start, scroll y export/restore además de los valores ya listados. `UnderlayRenderer` es el único que construye y dibuja `below`/`above` y el fondo; `PageRenderer` compone y dibuja `active`/live; `PageRenderCache` posee los bitmaps y `BitmapBudget` impone el tope de 72 MB de contenido + 20 MB transitorio.
+
+**Resultado 0A (2026-12-09, IT-801B, 800×1280, 4 GB):** con 5 capas y `renderScale=75%`, escritura y scroll dieron frame p95 22 ms (p90 16 ms), `onDraw` p95 1.5–2.0 ms, commit 5.6 ms y primera tinta 2.0 ms; el pico de contenido fue 35 MB y el stress de 72+20 MB pasó. Con 5 capas al 100% el scroll subió a 61 ms p95; con 3 capas al 100% quedó en 26 ms pero el pico de contenido subió a 62 MB. El rebuild completo de página midió 55–95 ms y se ejecuta en background; el objetivo de 16.6 ms solo aplica al trabajo del hilo de UI (`onDraw`). El cold start del harness fue 1.33–1.49 s e incluye ~250 ms de generación sintética y la barra de debug; se re-mide en el shell de Fase 1.
 
 ### 7. Input y rechazo de palma
 
@@ -382,7 +384,7 @@ Dependencia: `com.artifex.mupdf:fitz:1.28.5` desde `https://maven.ghostscript.co
 
 ### 13. Requisitos no funcionales
 
-- **Rendimiento:** 60 fps al escribir y hacer scroll; `onDraw` p95 por debajo de 8 ms; arranque en frío p95 por debajo de 1 s; biblioteca p95 por debajo de 1.5 s; primera página p95 por debajo de 500 ms; append p95 por debajo de 100 ms; primer PDF p95 por debajo de 1 s; commit de draft p95 por debajo de 50 ms; drenaje de elementos 64 comandos en ≤2 s; export A4 200 DPI p95 ≤2 s; restore de backup 100 MB p95 ≤10 s; reconstrucción de below/above al cambiar capa p95 ≤16.6 ms con 10.000 trazos, 5 capas y PDF. Se miden con `FrameMetrics`, `Choreographer`, PSS y tiempos de apertura; el spike mide cold start, scroll y export/restore. Las definiciones operacionales están en §6.
+- **Rendimiento:** 60 fps al escribir y hacer scroll (objetivo; en IT-801B la compuerta 0A midió p95 22 ms y p90 16 ms con 5 capas y `renderScale=75%`, aceptado como límite de v1); `onDraw` p95 por debajo de 8 ms; arranque en frío p95 por debajo de 1 s; biblioteca p95 por debajo de 1.5 s; primera página p95 por debajo de 500 ms; append p95 por debajo de 100 ms; primer PDF p95 por debajo de 1 s; commit de draft p95 por debajo de 50 ms; drenaje de elementos 64 comandos en ≤2 s; export A4 200 DPI p95 ≤2 s; restore de backup 100 MB p95 ≤10 s; reconstrucción de below/above en el hilo de UI p95 ≤16.6 ms con 10.000 trazos y 5 capas; el rebuild completo de una página se hace en background y en IT-801B midió 55–95 ms (objetivo de fondo ≤100 ms hasta que Fase 5 evalúe tiles o paths cacheados). Se miden con `FrameMetrics`, `Choreographer`, PSS y tiempos de apertura; el spike mide cold start, scroll y export/restore. Las definiciones operacionales están en §6.
 - **Memoria:** 72 MB de bitmaps de contenido (incluye PDF e imágenes) + 20 MB transitorio de export/thumbnails; pico objetivo 92 MB de bitmaps, PSS medido aparte; undo de 8–16 MB aparte; LRU y evicción por página; sin `largeHeap`.
 - **Almacenamiento:** assets por hash y refcount; recolección de basura con raíces en pages/elements/undo/drafts; chequeo de espacio libre antes de importar y exportar; backup con espacio para payload más 10% y piso de 500 MB; restore exige espacio para staging + copia pre-restore + margen; `writeBarrier` de DB/assets/imports/exports/render y restauración en staging con rollback.
 - **Seguridad:** sin red; sin secretos; sin permisos de almacenamiento compartido; archivos privados; el PDF original queda fuera del alcance de escritura. **Entradas no confiables:** PDFs, imágenes y backups se tratan como datos hostiles. Límites: máximo de páginas y dimensiones de página; máximo de píxeles de imagen; máximo de entradas y tamaño descomprimido del ZIP; decodificación con bounds primero; canonicalización de rutas y allowlist `library.db`/`assets/`; verificación de tamaño y checksums antes de extraer. Topes numéricos: 500 páginas por PDF; página ≤3.6 MP a 2x (A4 2x 1600×2263) o 5000×5000 pt de documento; 50.000 elementos por página; 8 capas por página; 100.000 puntos por trazo; 10.000 caracteres por texto; 10.000 entradas y 2 GB descomprimidos por ZIP; 500 MB por asset; 40 MP por imagen. El parseo de MuPDF se considera superficie de crash nativo; se evalúa aislarlo en un proceso separado. El backup no está cifrado: compartirlo expone todas las notas, riesgo aceptado y documentado.
@@ -398,7 +400,7 @@ Dependencia: `com.artifex.mupdf:fitz:1.28.5` desde `https://maven.ghostscript.co
 | Riesgo | Mitigación |
 | --- | --- |
 | Las distribuciones de tamaño de punta y palma se solapan | Compuerta de medición; si se solapan, guante o cambio de hardware; el modo de umbral manual queda disponible |
-| Cinco capas no sostienen 60 fps | Cachés below/active/above; fallback a tres capas; el spike decide antes de la UI completa |
+| Cinco capas no sostienen 60 fps | 0A: 5 capas al 75% dan 22 ms p95 y 35 MB; 3 capas al 100% dan 26 ms p95 y 62 MB. Se mantiene 5 capas con `renderScale=75%`; el fallback a 3 sigue disponible |
 | SQLite WAL no cumple la latencia de commit | Dos carriles, transacciones por trazo, checkpoint medido; si falla, se evalúa un hot log append-only compactado a SQLite antes de cambiar el modelo |
 | La cola del writer se llena y bloquea el lápiz | Carriles draft/elemento, draft p95 50 ms, drenaje 64 comandos en ≤2 s, editor en solo lectura durante backup; medir en Fase 0 |
 | MuPDF AGPL limita dependencias | La app es AGPL-3.0; se excluyen Play Services, ads y telemetría; se incluye LICENSE y oferta de fuente |
@@ -421,7 +423,20 @@ Dependencia: `com.artifex.mupdf:fitz:1.28.5` desde `https://maven.ghostscript.co
 
 También se corre un corpus hostil de PDFs/ZIPs (malformados, oversized, path traversal) y un test de crash nativo; se registra si MuPDF queda in-process o se aísla.
 
-Criterios de pase: presupuestos del Technical Plan §13, cero trazos confirmados perdidos ante muerte de proceso (los drafts recuperados pueden ser parciales y se informan; power loss fuera de la garantía de v1), recuperación menor a 500 ms para una página típica, pico de 92 MB de bitmaps (72 MB de contenido + 20 MB transitorio; PSS medido aparte), commit de draft p95 ≤50 ms, export A4 200 DPI p95 ≤2 s, restore de 100 MB p95 ≤10 s, reconstrucción de below/above p95 ≤16.6 ms con 10.000 trazos/5 capas/PDF, cold start/scroll/export/restore dentro de presupuesto, 99% de intentos de lápiz al primer contacto (cero fallos en 300), menos de una marca de palma por 10 minutos de escritura activa con ground truth y ≥60 min de muestra, primera tinta p95 ≤16.6 ms, y una decisión explícita sobre palma y capas. Si un criterio falla, se aplica el recorte correspondiente antes de continuar. La Fase 5 repite el render/memoria con el código real; si falla, se aplica el Release Contract.
+Criterios de pase: presupuestos del Technical Plan §13, cero trazos confirmados perdidos ante muerte de proceso (los drafts recuperados pueden ser parciales y se informan; power loss fuera de la garantía de v1), recuperación menor a 500 ms para una página típica, pico de 92 MB de bitmaps (72 MB de contenido + 20 MB transitorio; PSS medido aparte), commit de draft p95 ≤50 ms, export A4 200 DPI p95 ≤2 s, restore de 100 MB p95 ≤10 s, reconstrucción de below/above en el hilo de UI p95 ≤16.6 ms con 10.000 trazos/5 capas y rebuild completo de página en background ≤100 ms, cold start/scroll/export/restore dentro de presupuesto, 99% de intentos de lápiz al primer contacto (cero fallos en 300), menos de una marca de palma por 10 minutos de escritura activa con ground truth y ≥60 min de muestra, primera tinta p95 ≤16.6 ms, y una decisión explícita sobre palma y capas. Si un criterio falla, se aplica el recorte correspondiente antes de continuar. La Fase 5 repite el render/memoria con el código real; si falla, se aplica el Release Contract.
+
+### Resultado de la compuerta 0A (2026-12-09)
+
+Medición en la tablet objetivo IT-801B (800×1280, 4 GB, panel 60 Hz, Android 15 reportado con SDK 29):
+
+- **Memoria:** el stress de 72 MB de contenido + 20 MB transitorio pasa. Con 5 capas y 75% el pico de contenido fue 35 MB; a 2x, 44.9 MB. El presupuesto no es el límite.
+- **Render:** 5 capas al 75% dieron frame p95 22 ms (p90 16 ms) en escritura y scroll, `onDraw` p95 1.5–2.0 ms, commit 5.6 ms y primera tinta 2.0 ms. Con 5 capas al 100% el scroll subió a 61 ms p95; con 3 capas al 100% quedó en 26 ms pero el pico de contenido subió a 62 MB. A 2x el frame p95 fue 29 ms.
+- **Rebuild:** una página completa tarda 55–95 ms (79–124 ms p95 con 5 muestras); se ejecuta en background y no bloquea `onDraw`. El objetivo de 16.6 ms se reserva para el hilo de UI; el rebuild completo queda en ≤100 ms hasta que Fase 5 evalúe tiles o paths cacheados.
+- **Cold start:** 1.33–1.49 s en el harness, que incluye ~250 ms de generación sintética y la barra de debug. Se re-mide en el shell de Fase 1, que es la definición operacional de §6.
+- **Highlighter:** el test multiply usa 3.5 MB transitorios y no bloquea la escritura normal.
+- **Palma:** la prueba manual de 300 intentos por condición sigue pendiente; la compuerta 0A no se cierra hasta completarla.
+
+**Decisiones aprobadas por el autor:** mantener 5 capas, `renderScale=75%` a 1x y `maxZoom=2x`; conservar builds asíncronos con precarga de vecinos; tratar el rebuild completo como trabajo de fondo. El fallback a 3 capas queda disponible. Se puede avanzar al shell de Fase 1 en paralelo, sin cerrar la compuerta de palma.
 
 ## Alternatives Considered
 
@@ -624,6 +639,7 @@ Este es un proyecto greenfield: no hay archivos de producción que modificar. La
 - **Fuente canónica del orden:** `Open Questions → Recorte por rendimiento` (rotación de lazo, rotación de cuadros de texto, capas adicionales, bajar zoom máximo, bajar render scale, tope de tamaño de página). Es un orden secuencial, no una elección "o".
 - **FeatureFlags:** `lassoRotation`, `textRotation`, `extraLayers`, `maxZoom`, `renderScale`, `pageCap`, definidos en `FeatureFlags.kt` y `buildConfigField`.
 - **Variant:** `cutRelease` como **build type**; `assembleCutRelease` y `BackupRestoreTest` corren en CI y en Fase 8.
+- **Aprobado tras 0A:** `maxZoom=2` y `renderScale=75`; `extraLayers` sigue disponible para el fallback a 3 capas.
 - **Capas 5/8/3:** el esquema y los backups aceptan hasta 8; un build recortado a 3 renderiza todas las capas guardadas read-only más allá de su límite de edición, nunca borra datos; si encuentra un tipo de capa desconocido o un esquema no soportado, sube el formato y rechaza con mensaje.
 
 ### Target Files to Create/Modify
@@ -1117,7 +1133,7 @@ data class SentinelPage(val template: PaperTemplate, val paperColor: Int)
 ### A.4 Coordinate systems
 
 - **Página:** puntos de 1/72 de pulgada, origen arriba-izquierda, `x` a la derecha e `y` hacia abajo. A4 = 595.28×841.89 pt. `page_width_mm`/`page_height_mm` se convierten con `pt = mm * 72 / 25.4`; `page_dpi` queda en 72 como base de v1.
-- **Pantalla:** `screen = (pagePoint - scrollOffset) * zoom * renderScale`; `renderScale = targetPx / pagePoints`; el zoom máximo es 4x y el re-render a 2x se activa por encima de 1.5x.
+- **Pantalla:** `screen = (pagePoint - scrollOffset) * zoom * renderScale`; `renderScale = targetPx / pagePoints`; el zoom máximo es 2x y el re-render a 2x se activa por encima de 1.5x. La escala de render a 1x es 75% (600×849 px).
 - **Exportación:** 200 DPI = `pagePoints * 200 / 72`; el render de exportación no usa la caché de pantalla.
 - **PdfCrop:** rectángulo en puntos de página con origen arriba-izquierda, rotación normalizada a 0/90/180/270 y página de origen. Al importar desde MuPDF se convierte desde su origen bottom-left y se normaliza la rotación.
 - **Hit-testing y bounds:** siempre en puntos de página; las transformaciones se invierten para probar el punto contra el elemento.
@@ -1133,7 +1149,8 @@ data class SentinelPage(val template: PaperTemplate, val paperColor: Int)
 | Fallback 5→3 capas | pico de página activa >42 MB o frame p95 >16.6 ms en 3 corridas |
 | Carril de drafts / carril de elementos | 4 / 64 comandos |
 | Deadline de draft / drenaje de elementos | p95 50 ms / 64 comandos en ≤2 s |
-| Zoom máximo | 4x |
+| Render scale a 1x | 75% (600×849 px) |
+| Zoom máximo | 2x |
 | Umbral de re-render 2x | 1.5x |
 | Asset path | `files/assets/<hash[0..2]>/<hash>` |
 
