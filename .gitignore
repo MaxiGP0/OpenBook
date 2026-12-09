@@ -3,6 +3,7 @@
 .gradle/
 local.properties
 .idea/
+.kotlin/
 build/
 captures/
 .externalNativeBuild/
@@ -12,9 +13,18 @@ captures/
 *.ap_
 *.dex
 
+# Firmas
+keystore.properties
+*.jks
+*.keystore
+
+# Medición
+docs/measurements/raw/
+
 # OS
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
+*.hprof
