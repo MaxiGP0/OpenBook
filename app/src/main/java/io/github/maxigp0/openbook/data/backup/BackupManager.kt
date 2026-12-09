@@ -30,7 +30,8 @@ class BackupManager(
     private val outputDir: File,
     private val appBuild: String,
     private val barrier: WriteBarrier = WriteBarrier(),
-    private val clock: ClockPort = SystemClockPort
+    private val clock: ClockPort = SystemClockPort,
+    private val phaseHook: BackupPhaseHook = BackupPhaseHook.NONE
 ) : BackupPort {
 
     override suspend fun backup(): Result<BackupResult> = withContext(Dispatchers.IO) {
@@ -87,7 +88,8 @@ class BackupManager(
                     output = output,
                     manifest = manifest,
                     databaseFile = database.databaseFile(),
-                    assetFiles = assets.map { assetStore.resolve(AssetHash(it.hash)) }
+                    assetFiles = assets.map { assetStore.resolve(AssetHash(it.hash)) },
+                    onPhase = { phaseHook.onPhase(BackupPhase.BACKUP_TEMP) }
                 )
                 BackupResult(output.absolutePath, output.length())
             }
@@ -154,6 +156,7 @@ class BackupManager(
             copyFile(dbFile, File(pre, "library.db"))
             copyDirectory(assetStore.root, File(pre, "assets"))
             writeMarker(marker, "staging_verified")
+            phaseHook.onPhase(BackupPhase.RESTORE_STAGING_VERIFIED)
 
             database.close()
             deleteDatabaseFiles(dbFile)
@@ -162,6 +165,7 @@ class BackupManager(
             assetStore.root.mkdirs()
             copyDirectory(File(staging, "assets"), assetStore.root)
             writeMarker(marker, "new_moved")
+            phaseHook.onPhase(BackupPhase.RESTORE_NEW_MOVED)
 
             database.writableDatabase
             require(database.quickCheck()) { "restored database failed quick_check" }

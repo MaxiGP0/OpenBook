@@ -21,7 +21,8 @@ object BackupArchive {
         output: File,
         manifest: BackupManifest,
         databaseFile: File,
-        assetFiles: List<File>
+        assetFiles: List<File>,
+        onPhase: (() -> Unit)? = null
     ) {
         output.parentFile?.mkdirs()
         val temp = File(output.parentFile, "${output.name}.tmp")
@@ -37,6 +38,8 @@ object BackupArchive {
                 zip.putNextEntry(ZipEntry(DATABASE_ENTRY))
                 databaseFile.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
+
+                onPhase?.invoke()
 
                 for (asset in assetFiles) {
                     val hash = asset.name

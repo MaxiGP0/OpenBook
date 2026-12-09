@@ -2,7 +2,7 @@
 
 Cuaderno de notas manuscritas para Android, local y sin nube, pensado para tablets modestas con lápiz capacitivo genérico.
 
-**Estado:** Fase 0A medida en la tablet IT-801B; Fases 1–4 y núcleo de 0B validados (shell, dominio, datos, PDF, backup y recuperación). El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms. La compuerta de palma sigue pendiente del protocolo manual; el kill real durante backup/restore queda como deuda de 0B.
+**Estado:** Fase 0A medida en la tablet IT-801B; Fases 1–4 y compuerta 0B completadas (shell, dominio, datos, PDF, backup y recuperación). El presupuesto de 92 MB pasa; 5 capas al 75 % de escala sostienen ~22 ms p95 en escritura y scroll, y el rebuild de página completa queda en 55–95 ms (trabajo de fondo). El shell release con R8 arranca en 360–377 ms. La compuerta de palma sigue pendiente del protocolo manual.
 
 ## Fase 0A
 
@@ -24,8 +24,8 @@ Medición destacada (2026-12-09): 5 capas + 75 % de escala, frame p95 22 ms en e
 - Dominio puro sin Android: modelos, `NotebookDocument`, `Selection`, `PdfCrop`, comandos con undo/redo, `CommandStack` de 50, policies de palma/centinela/snap, puertos y servicios de cuadernos/calibración.
 - Capa de datos: SQLite WAL v1 con migración v1→v2, DAOs, mappers CRC, `AssetStore` SHA-256, backup `.openbook` con manifiesto/checksums/dry-run, `TransactionCommandExecutor` con barrera de escritura, settings, calibración y `CrashMarker`.
 - PDF con MuPDF 1.28.5: apertura/cierre serializado, metadatos y límites de 500 páginas/5000 pt/3.6 MP, render 1x/2x, crop, caché de 12 MB y errores tipados; `PdfImportService` copia al AssetStore sin tocar el original.
-- 0B: backup/restore con asset, rechazo de checksum y zip-slip, recuperación de drafts tras cierre sucio, rollback por `restore.marker` y kill orquestado (`KillWriterTest` → `am force-stop` → `KillVerifierTest`). `synchronous=NORMAL`; power loss queda fuera de la garantía de v1.
-- Tests: 42 unitarios y 18 instrumentados en la tablet (7 Database, 5 PdfRender, 4 BackupRestore, 2 CrashRecovery), más el kill orquestado, todos en verde. El kill real durante backup/restore queda como deuda documentada en [phase0b.md](docs/measurements/phase0b.md).
+- 0B: backup/restore con asset, rechazo de checksum y zip-slip, recuperación de drafts tras cierre sucio, rollback por `restore.marker` y kill real en tres fases de backup/restore, además del kill orquestado (`KillWriterTest` → `am force-stop` → `KillVerifierTest`). `synchronous=NORMAL`; power loss queda fuera de la garantía de v1.
+- Tests: 42 unitarios y 18 instrumentados en la tablet (7 Database, 5 PdfRender, 4 BackupRestore, 2 CrashRecovery), más el kill orquestado y los tres kills reales de backup/restore, todos en verde.
 
 
 
