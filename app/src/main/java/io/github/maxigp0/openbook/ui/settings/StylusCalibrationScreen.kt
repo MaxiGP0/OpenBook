@@ -51,8 +51,11 @@ fun StylusCalibrationScreen(
     var progress by remember { mutableStateOf(0 to 16) }
 
     LaunchedEffect(Unit) {
-        current = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching { container.settingsRepository.load().stylusCalibration }.getOrNull()
+        }
+        current = loaded?.takeIf {
+            it.orientation == context.resources.configuration.orientation
         }
     }
 
@@ -135,13 +138,16 @@ fun StylusCalibrationScreen(
                 onClick = {
                     val result = fit ?: return@Button
                     scope.launch {
+                        val calibrated = result.calibration.copy(
+                            orientation = context.resources.configuration.orientation
+                        )
                         val saved = withContext(Dispatchers.IO) {
                             runCatching {
-                                container.settingsRepository.setStylusCalibration(result.calibration)
+                                container.settingsRepository.setStylusCalibration(calibrated)
                             }
                         }
                         saved.onSuccess {
-                            current = result.calibration
+                            current = calibrated
                             message = context.getString(R.string.stylus_calibration_saved)
                             error = null
                             showToast(context, message)

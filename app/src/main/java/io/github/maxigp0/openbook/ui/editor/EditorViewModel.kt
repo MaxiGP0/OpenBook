@@ -116,7 +116,9 @@ class EditorViewModel(private val container: AppContainer) {
             mutableState.value = loaded.copy(
                 loading = false,
                 activePageIndex = 0,
-                stylusCalibration = settings?.stylusCalibration,
+                stylusCalibration = settings?.stylusCalibration?.takeIf {
+                    it.orientation == container.context.resources.configuration.orientation
+                },
                 palmFilterEnabled = settings?.palmFilterEnabled ?: true
             )
             pickActiveLayer(0)

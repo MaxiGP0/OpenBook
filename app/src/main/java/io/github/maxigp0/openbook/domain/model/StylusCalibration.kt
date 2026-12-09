@@ -29,7 +29,9 @@ data class StylusCalibration(
     /** Raw screen points, 3×3 row-major, encoded as x,y pairs. */
     val gridRaw: List<Float> = emptyList(),
     /** Target screen points, 3×3 row-major, encoded as x,y pairs. */
-    val gridTarget: List<Float> = emptyList()
+    val gridTarget: List<Float> = emptyList(),
+    /** Android Configuration orientation used when calibrated (1=portrait, 2=landscape). */
+    val orientation: Int = 1
 ) {
     fun map(point: Point): Point {
         mapGrid(point)?.let { return it }
