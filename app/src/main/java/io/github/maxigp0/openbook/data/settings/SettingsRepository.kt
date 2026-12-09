@@ -16,7 +16,8 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val lastPageId: PageId? = null,
-    val stylusCalibration: StylusCalibration? = null
+    val stylusCalibration: StylusCalibration? = null,
+    val palmFilterEnabled: Boolean = true
 )
 
 class SettingsRepository(private val dao: SettingsDao) {
@@ -31,7 +32,8 @@ class SettingsRepository(private val dao: SettingsDao) {
                 runCatching {
                     AppJson.instance.decodeFromString<StylusCalibration>(encoded)
                 }.getOrNull()
-            }
+            },
+        palmFilterEnabled = dao.get(KEY_PALM_FILTER)?.toBooleanStrictOrNull() ?: true
     )
 
     suspend fun setHandednessLeft(left: Boolean) {
@@ -62,6 +64,10 @@ class SettingsRepository(private val dao: SettingsDao) {
         )
     }
 
+    suspend fun setPalmFilterEnabled(enabled: Boolean) {
+        dao.put(KEY_PALM_FILTER, enabled.toString())
+    }
+
     private inline fun <reified T : Enum<T>> enum(value: String?, default: T): T =
         value?.let { runCatching { enumValueOf<T>(it.uppercase()) }.getOrNull() } ?: default
 
@@ -71,5 +77,6 @@ class SettingsRepository(private val dao: SettingsDao) {
         const val KEY_LANGUAGE = "language"
         const val KEY_LAST_PAGE = "last_page_id"
         const val KEY_STYLUS_CALIBRATION = "stylus_calibration"
+        const val KEY_PALM_FILTER = "palm_filter_enabled"
     }
 }

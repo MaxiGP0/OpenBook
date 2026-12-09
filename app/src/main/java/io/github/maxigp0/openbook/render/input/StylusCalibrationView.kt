@@ -16,15 +16,15 @@ import io.github.maxigp0.openbook.domain.model.Point
  */
 class StylusCalibrationView(context: Context) : View(context) {
     private val fractions = listOf(
-        0.12f to 0.18f,
-        0.50f to 0.18f,
-        0.88f to 0.18f,
-        0.12f to 0.50f,
+        0.06f to 0.12f,
+        0.50f to 0.12f,
+        0.94f to 0.12f,
+        0.06f to 0.50f,
         0.50f to 0.50f,
-        0.88f to 0.50f,
-        0.12f to 0.82f,
-        0.50f to 0.82f,
-        0.88f to 0.82f
+        0.94f to 0.50f,
+        0.06f to 0.88f,
+        0.50f to 0.88f,
+        0.94f to 0.88f
     )
     private val targets = ArrayList<Point>(9)
     private val raws = ArrayList<Point>(9)

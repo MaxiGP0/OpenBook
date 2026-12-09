@@ -48,6 +48,7 @@ data class EditorUiState(
     val activeLayerId: LayerId? = null,
     val tool: Tool = Tool.PEN,
     val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration? = null,
+    val palmFilterEnabled: Boolean = true,
     val saveState: SaveState = SaveState.Saved,    val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val cacheEpoch: Int = 0,
@@ -115,7 +116,8 @@ class EditorViewModel(private val container: AppContainer) {
             mutableState.value = loaded.copy(
                 loading = false,
                 activePageIndex = 0,
-                stylusCalibration = settings?.stylusCalibration
+                stylusCalibration = settings?.stylusCalibration,
+                palmFilterEnabled = settings?.palmFilterEnabled ?: true
             )
             pickActiveLayer(0)
         }

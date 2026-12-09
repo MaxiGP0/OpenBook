@@ -93,6 +93,7 @@
     <string name="settings_spanish">Spanish</string>
     <string name="settings_english">English</string>
     <string name="settings_palm">Palm</string>
+    <string name="settings_palm_filter">Palm filter</string>
     <string name="settings_no_calibration">No calibration saved; default thresholds are used.</string>
     <string name="settings_calibration_summary">Accept ≤ %1$.3f · Reject ≥ %2$.3f · gap %3$.3f</string>
     <string name="settings_data">Data</string>

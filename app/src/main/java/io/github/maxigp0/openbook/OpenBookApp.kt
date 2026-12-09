@@ -191,6 +191,7 @@ fun OpenBookApp(container: AppContainer) {
                     onLanguage = settingsViewModel::setLanguage,
                     onCalibration = { route = AppRoute.Calibration },
                     onStylusCalibration = { route = AppRoute.StylusCalibration },
+                    onPalmFilter = settingsViewModel::setPalmFilterEnabled,
                     onDiagnostics = { route = AppRoute.Diagnostics },
                     onAbout = { route = AppRoute.About },
                     onRecovery = { route = AppRoute.Recovery },

@@ -46,6 +46,9 @@ fun EditorScreen(
     LaunchedEffect(state.cacheEpoch, state.loading, state.pages.size) {
         if (!state.loading) controller.refreshView()
     }
+    LaunchedEffect(state.palmFilterEnabled) {
+        controller.refreshView()
+    }
     LaunchedEffect(state.loading) {
         if (!state.loading) {
             state.activePage?.let { controller.requestPage(it.id) }
@@ -54,7 +57,7 @@ fun EditorScreen(
     DisposableEffect(Unit) {
         onDispose { controller.detach() }
     }
-    AttachInputGate()
+    AttachInputGate(state.palmFilterEnabled)
 
     Scaffold(
         topBar = {
@@ -143,13 +146,14 @@ fun EditorScreen(
 }
 
 @Composable
-private fun AttachInputGate() {
+private fun AttachInputGate(palmFilterEnabled: Boolean) {
     val context = LocalContext.current
     val activity = context.findActivity()
     val density = LocalDensity.current
-    DisposableEffect(activity) {
+    DisposableEffect(activity, palmFilterEnabled) {
         if (activity == null) return@DisposableEffect onDispose { }
         val gate = RootInputGate()
+        gate.palmFilterEnabled = palmFilterEnabled
         gate.attach(
             activity = activity,
             chromeBounds = {

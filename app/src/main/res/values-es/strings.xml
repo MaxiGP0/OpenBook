@@ -92,6 +92,7 @@
     <string name="settings_spanish">Español</string>
     <string name="settings_english">English</string>
     <string name="settings_palm">Palma</string>
+    <string name="settings_palm_filter">Filtro de palma</string>
     <string name="settings_no_calibration">Sin calibración guardada; se usan los umbrales por defecto.</string>
     <string name="settings_calibration_summary">Aceptar ≤ %1$.3f · Rechazar ≥ %2$.3f · gap %3$.3f</string>
     <string name="settings_data">Datos</string>

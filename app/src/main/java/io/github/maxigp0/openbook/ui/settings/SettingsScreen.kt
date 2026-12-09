@@ -47,6 +47,7 @@ fun SettingsScreen(
     onLanguage: (AppLanguage) -> Unit,
     onCalibration: () -> Unit,
     onStylusCalibration: () -> Unit,
+    onPalmFilter: (Boolean) -> Unit,
     onDiagnostics: () -> Unit,
     onAbout: () -> Unit,
     onRecovery: () -> Unit,
@@ -151,6 +152,19 @@ fun SettingsScreen(
                     }
                     OutlinedButton(onClick = onStylusCalibration) {
                         Text(stringResource(R.string.stylus_calibration_title))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_palm_filter),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = state.settings.palmFilterEnabled,
+                            onCheckedChange = onPalmFilter
+                        )
                     }
                 }
             }

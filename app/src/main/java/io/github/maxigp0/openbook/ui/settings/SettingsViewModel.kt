@@ -65,8 +65,14 @@ class SettingsViewModel(private val container: AppContainer) {
         }
     }
 
-    fun setLanguage(language: AppLanguage) {
+    fun setPalmFilterEnabled(enabled: Boolean) {
         scope.launch(container.dispatchers.io) {
+            container.settingsRepository.setPalmFilterEnabled(enabled)
+            mutableState.update { it.copy(settings = it.settings.copy(palmFilterEnabled = enabled)) }
+        }
+    }
+
+    fun setLanguage(language: AppLanguage) {        scope.launch(container.dispatchers.io) {
             container.settingsRepository.setLanguage(language)
             mutableState.update { it.copy(settings = it.settings.copy(language = language)) }
             kotlinx.coroutines.withContext(container.dispatchers.main) {
