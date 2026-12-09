@@ -32,6 +32,7 @@ import io.github.maxigp0.openbook.domain.model.Tool
 import io.github.maxigp0.openbook.export.ShareFileProvider
 import io.github.maxigp0.openbook.render.PageCanvasView
 import io.github.maxigp0.openbook.render.input.RootInputGate
+import io.github.maxigp0.openbook.ui.components.showToast
 
 @Composable
 fun EditorScreen(
@@ -42,6 +43,9 @@ fun EditorScreen(
     onPageManager: () -> Unit
 ) {
     val context = LocalContext.current
+    LaunchedEffect(state.error, state.exportMessage) {
+        showToast(context, state.error ?: state.exportMessage)
+    }
     var textDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.cacheEpoch, state.loading, state.pages.size) {
         if (!state.loading) controller.refreshView()

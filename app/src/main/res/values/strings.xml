@@ -176,7 +176,7 @@
     <string name="error_erase">Could not erase</string>
     <string name="error_text_save">Could not insert the text</string>
     <string name="stylus_calibration_title">Pen calibration</string>
-    <string name="stylus_calibration_help">Tap the nine numbered targets with the pen, in order (3×3 grid). Hold the pen naturally and touch each center. The correction is stored only for OpenBook on this tablet.</string>
+    <string name="stylus_calibration_help">Tap the sixteen numbered targets with the pen, in order (4×4 grid). Hold the pen naturally and touch each center. The correction is stored only for OpenBook on this tablet.</string>
     <string name="stylus_calibration_current">Saved calibration: %1$s</string>
     <string name="stylus_calibration_yes">yes</string>
     <string name="stylus_calibration_no">no</string>

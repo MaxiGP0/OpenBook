@@ -42,6 +42,29 @@ class StylusCalibrationSolverTest {
     }
 
     @Test
+    fun sixteenPointsUseLocalGridInterpolation() {
+        val grid = ArrayList<Point>(16)
+        val columns = 4
+        for (row in 0 until columns) {
+            for (column in 0 until columns) {
+                grid.add(Point(80f + column * 210f, 120f + row * 280f))
+            }
+        }
+        val raws = grid.map { point ->
+            Point(point.x + 18f + point.y * 0.01f, point.y - 12f - point.x * 0.008f)
+        }
+        val fit = StylusCalibrationSolver.solve(grid, raws)
+        assertNotNull(fit)
+        fit!!
+        assertEquals(32, fit.calibration.gridRaw.size)
+        grid.forEachIndexed { index, target ->
+            val mapped = fit.calibration.map(raws[index])
+            assertEquals(target.x, mapped.x, 1f)
+            assertEquals(target.y, mapped.y, 1f)
+        }
+    }
+
+    @Test
     fun ninePointsCorrectQuadraticEdgeWarp() {
         val grid = ArrayList<Point>(9)
         for (row in 0 until 3) {

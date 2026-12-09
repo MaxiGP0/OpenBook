@@ -175,7 +175,7 @@
     <string name="error_erase">No se pudo borrar</string>
     <string name="error_text_save">No se pudo insertar el texto</string>
     <string name="stylus_calibration_title">Calibración del lápiz</string>
-    <string name="stylus_calibration_help">Toca los nueve puntos numerados con el lápiz, en orden (cuadrícula 3×3). Sujeta el lápiz como al escribir y toca el centro de cada uno. La corrección se guarda solo para OpenBook en esta tablet.</string>
+    <string name="stylus_calibration_help">Toca los dieciséis puntos numerados con el lápiz, en orden (cuadrícula 4×4). Sujeta el lápiz como al escribir y toca el centro de cada uno. La corrección se guarda solo para OpenBook en esta tablet.</string>
     <string name="stylus_calibration_current">Calibración guardada: %1$s</string>
     <string name="stylus_calibration_yes">sí</string>
     <string name="stylus_calibration_no">no</string>

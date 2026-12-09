@@ -19,11 +19,20 @@ data class StylusCalibrationFit(
 object StylusCalibrationSolver {
     fun solve(targets: List<Point>, raws: List<Point>): StylusCalibrationFit? {
         if (targets.size != raws.size || targets.size < 3) return null
-        val quadratic = raws.size >= 6
-        val size = if (quadratic) 6 else 3
-        val calibration = fit(targets, raws, size)
-            ?: fit(targets, raws, 3)
-            ?: translation(targets, raws)
+        val columns = kotlin.math.sqrt(targets.size.toFloat()).toInt()
+        val isGrid = columns >= 3 && columns * columns == targets.size
+        val calibration = if (isGrid) {
+            StylusCalibration(
+                gridRaw = raws.flatMap { listOf(it.x, it.y) },
+                gridTarget = targets.flatMap { listOf(it.x, it.y) }
+            )
+        } else {
+            val quadratic = raws.size >= 6
+            val size = if (quadratic) 6 else 3
+            fit(targets, raws, size)
+                ?: fit(targets, raws, 3)
+                ?: translation(targets, raws)
+        }
 
         val residuals = targets.indices.map { index ->
             val mapped = calibration.map(raws[index])

@@ -30,6 +30,7 @@ import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.StylusCalibration
 import io.github.maxigp0.openbook.render.input.StylusCalibrationFit
 import io.github.maxigp0.openbook.render.input.StylusCalibrationView
+import io.github.maxigp0.openbook.ui.components.showToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +48,7 @@ fun StylusCalibrationScreen(
     var current by remember { mutableStateOf<StylusCalibration?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf(0 to 9) }
+    var progress by remember { mutableStateOf(0 to 16) }
 
     LaunchedEffect(Unit) {
         current = withContext(Dispatchers.IO) {
@@ -65,7 +66,7 @@ fun StylusCalibrationScreen(
                         fit = null
                         message = null
                         error = null
-                        progress = 0 to 9
+                        progress = 0 to 16
                         view?.reset()
                     }) { Text(stringResource(R.string.stylus_calibration_reset)) }
                 }
@@ -143,9 +144,11 @@ fun StylusCalibrationScreen(
                             current = result.calibration
                             message = context.getString(R.string.stylus_calibration_saved)
                             error = null
+                            showToast(context, message)
                         }.onFailure {
                             error = it.message
                             message = null
+                            showToast(context, error)
                         }
                     }
                 },
@@ -162,6 +165,7 @@ fun StylusCalibrationScreen(
                         view?.reset()
                         message = context.getString(R.string.stylus_calibration_removed)
                         error = null
+                        showToast(context, message)
                     }
                 }
             ) { Text(stringResource(R.string.stylus_calibration_clear)) }

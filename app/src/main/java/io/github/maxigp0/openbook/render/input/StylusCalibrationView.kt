@@ -16,18 +16,25 @@ import io.github.maxigp0.openbook.domain.model.Point
  */
 class StylusCalibrationView(context: Context) : View(context) {
     private val fractions = listOf(
-        0.06f to 0.12f,
-        0.50f to 0.12f,
-        0.94f to 0.12f,
-        0.06f to 0.50f,
-        0.50f to 0.50f,
-        0.94f to 0.50f,
-        0.06f to 0.88f,
-        0.50f to 0.88f,
-        0.94f to 0.88f
+        0.06f to 0.08f,
+        0.36f to 0.08f,
+        0.64f to 0.08f,
+        0.94f to 0.08f,
+        0.06f to 0.36f,
+        0.36f to 0.36f,
+        0.64f to 0.36f,
+        0.94f to 0.36f,
+        0.06f to 0.64f,
+        0.36f to 0.64f,
+        0.64f to 0.64f,
+        0.94f to 0.64f,
+        0.06f to 0.92f,
+        0.36f to 0.92f,
+        0.64f to 0.92f,
+        0.94f to 0.92f
     )
-    private val targets = ArrayList<Point>(9)
-    private val raws = ArrayList<Point>(9)
+    private val targets = ArrayList<Point>(16)
+    private val raws = ArrayList<Point>(16)
     private val location = IntArray(2)
     private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

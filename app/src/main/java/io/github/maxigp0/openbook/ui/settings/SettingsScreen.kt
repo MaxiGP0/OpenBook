@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import io.github.maxigp0.openbook.export.ShareFileProvider
 import io.github.maxigp0.openbook.ui.editor.ShareLauncher
+import io.github.maxigp0.openbook.ui.components.showToast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +60,9 @@ fun SettingsScreen(
     onResetCalibration: () -> Unit
 ) {
     val context = LocalContext.current
+    LaunchedEffect(state.message, state.error) {
+        showToast(context, state.error ?: state.message)
+    }
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(onRestore) }
