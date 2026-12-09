@@ -150,6 +150,7 @@ class BackupManager(
 
         return try {
             BackupArchive.extractTo(source, staging)
+            database.checkpointFull()
             copyFile(dbFile, File(pre, "library.db"))
             copyDirectory(assetStore.root, File(pre, "assets"))
             writeMarker(marker, "staging_verified")
