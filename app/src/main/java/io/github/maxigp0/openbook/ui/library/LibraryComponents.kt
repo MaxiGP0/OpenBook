@@ -157,8 +157,16 @@ fun NotebookCard(
             Text(
                 text = stringResource(
                     R.string.library_notebook_dimensions,
-                    notebook.pageSize.widthMm.toInt(),
-                    notebook.pageSize.heightMm.toInt(),
+                    if (notebook.pageSize.orientation == io.github.maxigp0.openbook.domain.model.Orientation.LANDSCAPE) {
+                        notebook.pageSize.heightMm.toInt()
+                    } else {
+                        notebook.pageSize.widthMm.toInt()
+                    },
+                    if (notebook.pageSize.orientation == io.github.maxigp0.openbook.domain.model.Orientation.LANDSCAPE) {
+                        notebook.pageSize.widthMm.toInt()
+                    } else {
+                        notebook.pageSize.heightMm.toInt()
+                    },
                     templateLabel(notebook.defaultTemplate)
                 ),
                 style = MaterialTheme.typography.bodySmall,

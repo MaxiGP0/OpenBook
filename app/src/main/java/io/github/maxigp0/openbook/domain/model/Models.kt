@@ -232,6 +232,7 @@ data class PageSize(
     companion object {
         const val PT_PER_MM = 72f / 25.4f
         val A4 = PageSize(210f, 297f, 72, Orientation.PORTRAIT)
+        val A4_LANDSCAPE = PageSize(210f, 297f, 72, Orientation.LANDSCAPE)
         val LETTER = PageSize(215.9f, 279.4f, 72, Orientation.PORTRAIT)
     }
 }

@@ -70,7 +70,12 @@ class LibraryViewModel(private val container: AppContainer) {
         val folderId = mutableState.value.selectedFolderId
         scope.launch(container.dispatchers.io) {
             mutableState.update { it.copy(busy = true, error = null) }
-            container.notebookService.createNotebook(folderId, title, color)
+            container.notebookService.createNotebook(
+                folderId = folderId,
+                title = title,
+                color = color,
+                pageSize = io.github.maxigp0.openbook.domain.model.PageSize.A4_LANDSCAPE
+            )
                 .onFailure { t -> mutableState.update { it.copy(error = t.message) } }
             mutableState.update { it.copy(busy = false) }
             refresh()
