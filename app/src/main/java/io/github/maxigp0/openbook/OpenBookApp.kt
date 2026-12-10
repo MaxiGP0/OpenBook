@@ -192,7 +192,7 @@ fun OpenBookApp(container: AppContainer) {
                                 controller.requestPage(it)
                                 route = AppRoute.Editor(current.notebookId)
                             },
-                            onAddPage = vm::addPage,
+                            onAddPage = { vm.addPage() },
                             onMovePage = vm::movePage,
                             onDeletePage = vm::deletePage
                         )

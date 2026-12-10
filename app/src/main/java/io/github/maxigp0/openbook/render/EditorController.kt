@@ -38,6 +38,8 @@ interface EditorController {
     val activePageId: PageId?
     val activeLayerId: LayerId?
     val tool: Tool
+    /** Ink colour used by the pen and highlighter tools. */
+    val inkColor: Int get() = 0xFF1A1A24.toInt()
     val palmFilterEnabled: Boolean
     val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration?
 

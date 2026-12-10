@@ -47,6 +47,7 @@ data class EditorUiState(
     val activePageIndex: Int = 0,
     val activeLayerId: LayerId? = null,
     val tool: Tool = Tool.PEN,
+    val inkColor: Int = 0xFF1A1A24.toInt(),
     val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration? = null,
     val palmFilterEnabled: Boolean = true,
     val saveState: SaveState = SaveState.Saved,    val canUndo: Boolean = false,
@@ -78,6 +79,7 @@ class EditorViewModel(private val container: AppContainer) {
     private val mutableState = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = mutableState.asStateFlow()
     private var elementVersions = mutableMapOf<PageId, Long>()
+    private val addingPage = java.util.concurrent.atomic.AtomicBoolean(false)
 
     init {
         scope.launch(container.dispatchers.io) {
@@ -143,6 +145,10 @@ class EditorViewModel(private val container: AppContainer) {
 
     fun setTool(tool: Tool) {
         mutableState.update { it.copy(tool = tool) }
+    }
+
+    fun setInkColor(color: Int) {
+        mutableState.update { it.copy(inkColor = color) }
     }
 
     fun setActiveLayer(layerId: LayerId) {
@@ -329,9 +335,14 @@ class EditorViewModel(private val container: AppContainer) {
         }
     }
 
-    fun addPage() {
+    fun addPage(focusNewPage: Boolean = true) {
+        if (!addingPage.compareAndSet(false, true)) return
         val state = mutableState.value
-        val notebook = state.notebook ?: return
+        val notebook = state.notebook
+        if (notebook == null) {
+            addingPage.set(false)
+            return
+        }
         val now = System.currentTimeMillis()
         val page = Page(
             id = PageId(UUID.randomUUID().toString()),
@@ -350,13 +361,19 @@ class EditorViewModel(private val container: AppContainer) {
             ) + layers.map { InsertLayer(it) }
         )
         scope.launch(container.dispatchers.io) {
-            val result = container.commandExecutor.submit(command)
-            if (result.isSuccess) {
-                reloadFromDatabase()
-                mutableState.update { it.copy(activePageIndex = it.pages.lastIndex) }
-                pickActiveLayer(mutableState.value.pages.lastIndex)
-            } else {
-                report(result)
+            try {
+                val result = container.commandExecutor.submit(command)
+                if (result.isSuccess) {
+                    reloadFromDatabase()
+                    if (focusNewPage) {
+                        mutableState.update { it.copy(activePageIndex = it.pages.lastIndex) }
+                        pickActiveLayer(mutableState.value.pages.lastIndex)
+                    }
+                } else {
+                    report(result)
+                }
+            } finally {
+                addingPage.set(false)
             }
         }
     }
@@ -481,6 +498,17 @@ class EditorViewModel(private val container: AppContainer) {
         mutableState.value = loaded.copy(
             loading = false,
             activePageIndex = index,
+            tool = state.tool,
+            inkColor = state.inkColor,
+            stylusCalibration = state.stylusCalibration,
+            palmFilterEnabled = state.palmFilterEnabled,
+            saveState = state.saveState,
+            canUndo = state.canUndo,
+            canRedo = state.canRedo,
+            exporting = state.exporting,
+            exportPath = state.exportPath,
+            exportMime = state.exportMime,
+            exportMessage = state.exportMessage,
             cacheEpoch = state.cacheEpoch + 1,
             error = null
         )

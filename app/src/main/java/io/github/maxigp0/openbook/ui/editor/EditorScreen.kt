@@ -63,6 +63,7 @@ fun EditorScreen(
     }
     AttachInputGate(state.palmFilterEnabled)
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             EditorChrome(
@@ -72,6 +73,7 @@ fun EditorScreen(
                 onUndo = viewModel::undo,
                 onRedo = viewModel::redo,
                 onTool = { tool: Tool -> controller.setTool(tool) },
+                onInkColor = viewModel::setInkColor,
                 onText = { textDialog = true },
                 onExport = { png ->
                     if (png) viewModel.exportPagePng() else viewModel.exportNotebookPdf()
@@ -90,6 +92,7 @@ fun EditorScreen(
                 factory = { viewContext ->
                     PageCanvasView(viewContext).also { view ->
                         view.onPageChanged = viewModel::onPageChanged
+                        view.onRequestAppendPage = { viewModel.addPage(focusNewPage = false) }
                         controller.attach(view)
                     }
                 },
@@ -109,43 +112,44 @@ fun EditorScreen(
                         .padding(16.dp)
                 )
             }
-            if (textDialog) {
-                TextEditorOverlay(
-                    initialText = "",
-                    onConfirm = { text ->
-                        state.activePage?.id?.let { viewModel.addText(it, text) }
-                    },
-                    onDismiss = { textDialog = false }
-                )
-            }
             if (state.exporting) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
-            state.exportPath?.let { path ->
-                AppAlertDialog(
-                    onDismissRequest = viewModel::clearExport,
-                    title = { Text(stringResource(R.string.editor_export_ready)) },
-                    text = { Text(state.exportMessage ?: stringResource(R.string.editor_export_ready)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            runCatching {
-                                val uri = ShareFileProvider.uri(context, java.io.File(path))
-                                context.startActivity(
-                                    Intent.createChooser(
-                                        ShareLauncher.shareIntent(uri, state.exportMime),
-                                        context.getString(R.string.editor_export_share_title)
-                                    )
-                                )
-                            }
-                            viewModel.clearExport()
-                        }) { Text(stringResource(R.string.action_share)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = viewModel::clearExport) { Text(stringResource(R.string.action_close)) }
-                    }
-                )
-            }
         }
+    }
+    if (textDialog) {
+        TextEditorOverlay(
+            initialText = "",
+            onConfirm = { text ->
+                state.activePage?.id?.let { viewModel.addText(it, text) }
+            },
+            onDismiss = { textDialog = false }
+        )
+    }
+    state.exportPath?.let { path ->
+        AppAlertDialog(
+            onDismissRequest = viewModel::clearExport,
+            title = { Text(stringResource(R.string.editor_export_ready)) },
+            text = { Text(state.exportMessage ?: stringResource(R.string.editor_export_ready)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val uri = ShareFileProvider.uri(context, java.io.File(path))
+                        context.startActivity(
+                            Intent.createChooser(
+                                ShareLauncher.shareIntent(uri, state.exportMime),
+                                context.getString(R.string.editor_export_share_title)
+                            )
+                        )
+                    }
+                    viewModel.clearExport()
+                }) { Text(stringResource(R.string.action_share)) }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::clearExport) { Text(stringResource(R.string.action_close)) }
+            }
+        )
+    }
     }
 }
 

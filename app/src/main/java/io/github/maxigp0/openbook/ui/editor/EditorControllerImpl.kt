@@ -29,6 +29,7 @@ class EditorControllerImpl(private val viewModel: EditorViewModel) : EditorContr
     override val activePageId: PageId? get() = viewModel.state.value.activePage?.id
     override val activeLayerId: LayerId? get() = viewModel.state.value.activeLayerId
     override val tool: Tool get() = viewModel.state.value.tool
+    override val inkColor: Int get() = viewModel.state.value.inkColor
     override val palmFilterEnabled: Boolean get() = viewModel.state.value.palmFilterEnabled
     override val stylusCalibration: io.github.maxigp0.openbook.domain.model.StylusCalibration?
         get() = viewModel.state.value.stylusCalibration

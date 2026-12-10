@@ -83,7 +83,7 @@ class PageCanvasView @JvmOverloads constructor(
     private var mode = Mode.IDLE
     private var drawingPointerId = -1
     private val livePoints = ArrayList<Point>(256)
-    private var liveStyle = DrawingToolsBridge.pen
+    private var liveStyle = StrokeStyle(0xFF1A1A24.toInt(), 2.2f)
     private var activeData: PageRenderData? = null
     private var arbiter = PalmArbiter(palmPolicy, Surface.CANVAS)
     private var lastNavX = 0f
@@ -101,7 +101,11 @@ class PageCanvasView @JvmOverloads constructor(
     var renderScalePercent = (FeatureFlags.renderScale * 100f).toInt().coerceIn(50, 200)
         private set
     var onPageChanged: ((Int) -> Unit)? = null
+    var onRequestAppendPage: (() -> Unit)? = null
     private var lastReportedPage = -1
+    private var appendRequested = false
+    private var bottomOverscroll = 0f
+    private val appendThreshold = 56f * resources.displayMetrics.density
 
     fun setController(controller: EditorController) {
         this.controller = controller
@@ -293,11 +297,11 @@ class PageCanvasView @JvmOverloads constructor(
         dirtyRect.setEmpty()
         hasLastInk = false
         liveStyle = if (c.tool == Tool.HIGHLIGHTER) {
-            StrokeStyle.highlighter()
+            StrokeStyle.highlighter(c.inkColor)
         } else if (c.tool == Tool.ERASER) {
             StrokeStyle(0x551A1A24, 14f)
         } else {
-            DrawingToolsBridge.pen
+            StrokeStyle(c.inkColor, 2.2f)
         }
         ribbon.pageRect(index, pageRect)
         liveRadius = (liveStyle.widthPt / data.pageSize.widthPt * pageRect.width() / 2f)
@@ -334,11 +338,11 @@ class PageCanvasView @JvmOverloads constructor(
             hasLastInk = false
             dirtyRect.setEmpty()
             liveStyle = if (c.tool == Tool.HIGHLIGHTER) {
-                StrokeStyle.highlighter()
+                StrokeStyle.highlighter(c.inkColor)
             } else if (c.tool == Tool.ERASER) {
                 StrokeStyle(0x551A1A24, 14f)
             } else {
-                DrawingToolsBridge.pen
+                StrokeStyle(c.inkColor, 2.2f)
             }
             liveRadius = (liveStyle.widthPt / data.pageSize.widthPt * pageRect.width() / 2f)
                 .coerceAtLeast(1.5f) + 2f
@@ -448,6 +452,8 @@ class PageCanvasView @JvmOverloads constructor(
     private fun startNavigation(event: MotionEvent) {
         mode = Mode.NAVIGATE
         navStarted = false
+        appendRequested = false
+        bottomOverscroll = 0f
         lastNavX = centroidX(event)
         lastNavY = centroidY(event)
     }
@@ -464,6 +470,19 @@ class PageCanvasView @JvmOverloads constructor(
         val dx = cx - lastNavX
         val dy = cy - lastNavY
         if (abs(dx) > 0.5f || abs(dy) > 0.5f) {
+            if (dy < 0f) {
+                val maxScroll = ribbon.maxScroll()
+                val target = ribbon.scrollY - dy
+                if (ribbon.activeIndex() >= ribbon.pageCount - 1 && target > maxScroll) {
+                    bottomOverscroll += target - maxScroll
+                    if (!appendRequested && bottomOverscroll >= appendThreshold) {
+                        appendRequested = true
+                        onRequestAppendPage?.invoke()
+                    }
+                } else if (target <= maxScroll) {
+                    bottomOverscroll = 0f
+                }
+            }
             ribbon.panX += dx
             ribbon.scrollY -= dy
             if (event.pointerCount >= 2) {
@@ -620,9 +639,5 @@ class PageCanvasView @JvmOverloads constructor(
         val dx = calibratedX(event, 0) - calibratedX(event, 1)
         val dy = calibratedY(event, 0) - calibratedY(event, 1)
         return kotlin.math.sqrt(dx * dx + dy * dy)
-    }
-
-    private object DrawingToolsBridge {
-        val pen = StrokeStyle(0xFF1A1A24.toInt(), 2.2f)
     }
 }
