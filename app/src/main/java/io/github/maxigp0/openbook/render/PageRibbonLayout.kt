@@ -22,10 +22,12 @@ class PageRibbonLayout {
     private var gap = 28f
 
     val fitScale: Float
-        get() = if (viewportWidth > 0f) {
-            ((viewportWidth - 2f * margin) / BASE_PAGE_WIDTH).coerceAtLeast(0.1f)
-        } else {
-            1f
+        get() {
+            if (viewportWidth <= 0f) return 1f
+            val widthFit = (viewportWidth - 2f * margin) / BASE_PAGE_WIDTH
+            if (viewportHeight <= 0f) return widthFit.coerceAtLeast(0.1f)
+            val heightFit = (viewportHeight - 2f * margin) / (BASE_PAGE_WIDTH * pageAspect)
+            return minOf(widthFit, heightFit).coerceAtLeast(0.1f)
         }
 
     val displayWidth: Float get() = BASE_PAGE_WIDTH * fitScale * zoom
