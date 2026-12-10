@@ -54,9 +54,7 @@ fun StylusCalibrationScreen(
         val loaded = withContext(Dispatchers.IO) {
             runCatching { container.settingsRepository.load().stylusCalibration }.getOrNull()
         }
-        current = loaded?.takeIf {
-            it.orientation == context.resources.configuration.orientation
-        }
+        current = loaded
     }
 
     Scaffold(
