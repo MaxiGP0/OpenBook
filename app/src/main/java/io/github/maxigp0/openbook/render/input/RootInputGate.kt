@@ -64,6 +64,9 @@ class RootInputGate(
                         var largePalm = false
                         if (gate.palmFilterEnabled) {
                             for (index in 0 until event.pointerCount) {
+                                if (event.getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS) {
+                                    continue
+                                }
                                 if (event.getSize(index) >= gate.policyProvider().rejectThreshold) {
                                     largePalm = true
                                     break

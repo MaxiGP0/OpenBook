@@ -113,6 +113,14 @@ class PalmArbiter(
             state = PalmState.Navigating
             return RoutingDecision.NAVIGATE
         }
+        val stylus = pointers.firstOrNull {
+            it.toolType == android.view.MotionEvent.TOOL_TYPE_STYLUS
+        }
+        if (stylus != null) {
+            state = PalmState.Drawing
+            activePointerId = stylus.pointerId
+            return RoutingDecision.CANVAS
+        }
         if (!palmFilterEnabled || policy.gloveMode) {
             if (pointers.size >= 2) {
                 state = PalmState.Navigating

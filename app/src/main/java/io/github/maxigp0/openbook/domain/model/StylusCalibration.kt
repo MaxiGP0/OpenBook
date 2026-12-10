@@ -55,6 +55,35 @@ data class StylusCalibration(
     val isIdentity: Boolean
         get() = this == IDENTITY
 
+    /**
+     * Rewrites a calibration captured in display screen coordinates into the
+     * rotated app content space. The shell maps content (x, y) to display
+     * (y, contentHeight - x); this applies the inverse to every grid point.
+     */
+    fun migratedToContentSpace(contentHeightPx: Float): StylusCalibration? {
+        if (coordinateSpace == CONTENT_SPACE) return this
+        if (gridRaw.size < 8 || gridRaw.size != gridTarget.size || gridRaw.size % 2 != 0) {
+            return null
+        }
+        fun migrate(values: List<Float>): List<Float> {
+            val out = ArrayList<Float>(values.size)
+            var index = 0
+            while (index + 1 < values.size) {
+                val screenX = values[index]
+                val screenY = values[index + 1]
+                out.add(contentHeightPx - screenY)
+                out.add(screenX)
+                index += 2
+            }
+            return out
+        }
+        return copy(
+            gridRaw = migrate(gridRaw),
+            gridTarget = migrate(gridTarget),
+            coordinateSpace = CONTENT_SPACE
+        )
+    }
+
     private fun mapGrid(point: Point): Point? {
         val pointCount = gridRaw.size / 2
         if (pointCount < 4 || gridRaw.size != gridTarget.size || gridRaw.size % 2 != 0) return null

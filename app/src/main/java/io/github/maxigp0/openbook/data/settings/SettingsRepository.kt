@@ -1,9 +1,12 @@
 package io.github.maxigp0.openbook.data.settings
 
+import android.content.Context
+import android.content.res.Configuration
 import io.github.maxigp0.openbook.data.db.SettingsDao
 import io.github.maxigp0.openbook.domain.model.PageId
 import io.github.maxigp0.openbook.domain.model.StylusCalibration
 import io.github.maxigp0.openbook.util.AppJson
+import kotlin.math.min
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
@@ -20,21 +23,29 @@ data class AppSettings(
     val palmFilterEnabled: Boolean = true
 )
 
-class SettingsRepository(private val dao: SettingsDao) {
+class SettingsRepository(private val dao: SettingsDao, private val context: Context) {
     suspend fun load(): AppSettings = AppSettings(
         handednessLeft = dao.get(KEY_HANDEDNESS)?.toBooleanStrictOrNull() ?: false,
         theme = enum(dao.get(KEY_THEME), ThemeMode.SYSTEM),
         language = enum(dao.get(KEY_LANGUAGE), AppLanguage.SYSTEM),
         lastPageId = dao.get(KEY_LAST_PAGE)?.takeIf { it.isNotBlank() }?.let(::PageId),
-        stylusCalibration = dao.get(KEY_STYLUS_CALIBRATION)
-            ?.takeIf { it.isNotBlank() }
-            ?.let { encoded ->
-                runCatching {
-                    AppJson.instance.decodeFromString<StylusCalibration>(encoded)
-                }.getOrNull()
-            },
+        stylusCalibration = loadCalibration(),
         palmFilterEnabled = dao.get(KEY_PALM_FILTER)?.toBooleanStrictOrNull() ?: true
     )
+
+    private suspend fun loadCalibration(): StylusCalibration? {
+        val raw = dao.get(KEY_STYLUS_CALIBRATION)?.takeIf { it.isNotBlank() } ?: return null
+        val calibration = runCatching {
+            AppJson.instance.decodeFromString<StylusCalibration>(raw)
+        }.getOrNull() ?: return null
+        if (calibration.coordinateSpace == StylusCalibration.CONTENT_SPACE) return calibration
+        if (calibration.orientation != Configuration.ORIENTATION_LANDSCAPE) return calibration
+        val metrics = context.resources.displayMetrics
+        val contentHeight = min(metrics.widthPixels, metrics.heightPixels).toFloat()
+        val migrated = calibration.migratedToContentSpace(contentHeight) ?: return calibration
+        dao.put(KEY_STYLUS_CALIBRATION, AppJson.instance.encodeToString(migrated))
+        return migrated
+    }
 
     suspend fun setHandednessLeft(left: Boolean) {
         dao.put(KEY_HANDEDNESS, left.toString())

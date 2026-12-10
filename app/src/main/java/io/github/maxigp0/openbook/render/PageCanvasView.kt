@@ -13,6 +13,7 @@ import android.view.View
 import io.github.maxigp0.openbook.FeatureFlags
 import io.github.maxigp0.openbook.domain.model.LayerId
 import io.github.maxigp0.openbook.domain.model.PageId
+import io.github.maxigp0.openbook.domain.model.PageSize
 import io.github.maxigp0.openbook.domain.model.Point
 import io.github.maxigp0.openbook.domain.model.StrokeStyle
 import io.github.maxigp0.openbook.domain.model.Tool
@@ -23,6 +24,7 @@ import io.github.maxigp0.openbook.render.input.RoutingDecision
 import io.github.maxigp0.openbook.render.input.Surface
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -84,6 +86,8 @@ class PageCanvasView @JvmOverloads constructor(
     private var drawingPointerId = -1
     private val livePoints = ArrayList<Point>(256)
     private var liveStyle = StrokeStyle(0xFF1A1A24.toInt(), 2.2f)
+    private val filterX = OneEuroFilter(minCutoff = 7f, beta = 0.03f)
+    private val filterY = OneEuroFilter(minCutoff = 7f, beta = 0.03f)
     private var activeData: PageRenderData? = null
     private var arbiter = PalmArbiter(palmPolicy, Surface.CANVAS)
     private var lastNavX = 0f
@@ -215,7 +219,14 @@ class PageCanvasView @JvmOverloads constructor(
         if (data != null) {
             ribbon.pageRect(active, pageRect)
             if (mode == Mode.DRAW && livePoints.isNotEmpty()) {
-                renderer.drawLive(canvas, data, livePoints, liveStyle, pageRect)
+                renderer.drawLive(
+                    canvas,
+                    data,
+                    livePoints,
+                    liveStyle,
+                    pageRect,
+                    extension = predictedExtension(livePoints, data.pageSize)
+                )
             }
             selectionOverlay.draw(
                 canvas,
@@ -237,6 +248,9 @@ class PageCanvasView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val c = controller ?: return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            requestUnbufferedDispatch(event)
+        }
         val decision = arbiter.onTouch(event, c.tool)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -293,6 +307,8 @@ class PageCanvasView @JvmOverloads constructor(
         val data = c.pageData(page.id) ?: return
         mode = Mode.DRAW
         drawingPointerId = event.getPointerId(0)
+        filterX.reset()
+        filterY.reset()
         livePoints.clear()
         dirtyRect.setEmpty()
         hasLastInk = false
@@ -306,7 +322,7 @@ class PageCanvasView @JvmOverloads constructor(
         ribbon.pageRect(index, pageRect)
         liveRadius = (liveStyle.widthPt / data.pageSize.widthPt * pageRect.width() / 2f)
             .coerceAtLeast(1.5f) + 2f
-        addPoint(calibratedX(event, 0), calibratedY(event, 0), data)
+        addPoint(calibratedX(event, 0), calibratedY(event, 0), data, event.eventTime)
         invalidateDirty()
     }
 
@@ -319,14 +335,21 @@ class PageCanvasView @JvmOverloads constructor(
         val data = activeData ?: return
         var bestIndex = -1
         var bestSize = Float.MAX_VALUE
+        var bestIsStylus = false
         for (index in 0 until event.pointerCount) {
+            if (event.getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS) {
+                bestIndex = index
+                bestSize = 0f
+                bestIsStylus = true
+                break
+            }
             val size = event.getSize(index)
             if (size < bestSize) {
                 bestSize = size
                 bestIndex = index
             }
         }
-        if (bestIndex < 0 || bestSize > palmPolicy.acceptThreshold) {
+        if (bestIndex < 0 || (!bestIsStylus && bestSize > palmPolicy.acceptThreshold)) {
             cancelStroke()
             startNavigation(event)
             return
@@ -334,6 +357,8 @@ class PageCanvasView @JvmOverloads constructor(
         val pointerId = event.getPointerId(bestIndex)
         if (pointerId != drawingPointerId) {
             drawingPointerId = pointerId
+            filterX.reset()
+            filterY.reset()
             livePoints.clear()
             hasLastInk = false
             dirtyRect.setEmpty()
@@ -348,7 +373,7 @@ class PageCanvasView @JvmOverloads constructor(
                 .coerceAtLeast(1.5f) + 2f
         }
         ribbon.pageRect(ribbon.activeIndex(), pageRect)
-        addPoint(calibratedX(event, bestIndex), calibratedY(event, bestIndex), data)
+        addPoint(calibratedX(event, bestIndex), calibratedY(event, bestIndex), data, event.eventTime)
         invalidateDirty()
     }
 
@@ -360,26 +385,42 @@ class PageCanvasView @JvmOverloads constructor(
             addPoint(
                 calibratedHistoricalX(event, index, history),
                 calibratedHistoricalY(event, index, history),
-                data
+                data,
+                event.getHistoricalEventTime(history)
             )
         }
-        addPoint(calibratedX(event, index), calibratedY(event, index), data)
+        addPoint(calibratedX(event, index), calibratedY(event, index), data, event.eventTime)
         invalidateDirty()
     }
 
-    private fun addPoint(x: Float, y: Float, data: PageRenderData) {
+    private fun addPoint(x: Float, y: Float, data: PageRenderData, timeMs: Long) {
         if (pageRect.width() <= 0f || pageRect.height() <= 0f) return
-        val nx = ((x - pageRect.left) / pageRect.width()).coerceIn(0f, 1f)
-        val ny = ((y - pageRect.top) / pageRect.height()).coerceIn(0f, 1f)
+        val fx = filterX.filter(x, timeMs)
+        val fy = filterY.filter(y, timeMs)
+        val nx = ((fx - pageRect.left) / pageRect.width()).coerceIn(0f, 1f)
+        val ny = ((fy - pageRect.top) / pageRect.height()).coerceIn(0f, 1f)
         livePoints.add(Point(nx * data.pageSize.widthPt, ny * data.pageSize.heightPt))
         if (hasLastInk) {
-            expandDirty(lastInkX, lastInkY, x, y)
+            expandDirty(lastInkX, lastInkY, fx, fy)
         } else {
-            expandDirty(x, y, x, y)
+            expandDirty(fx, fy, fx, fy)
             hasLastInk = true
         }
-        lastInkX = x
-        lastInkY = y
+        lastInkX = fx
+        lastInkY = fy
+    }
+
+    private fun predictedExtension(points: List<Point>, pageSize: PageSize): Point? {
+        if (points.size < 2) return null
+        val last = points.last()
+        val previous = points[points.size - 2]
+        val dx = last.x - previous.x
+        val dy = last.y - previous.y
+        if (hypot(dx, dy) > 40f) return null
+        return Point(
+            (last.x + dx * 0.5f).coerceIn(0f, pageSize.widthPt),
+            (last.y + dy * 0.5f).coerceIn(0f, pageSize.heightPt)
+        )
     }
 
     private fun expandDirty(x0: Float, y0: Float, x1: Float, y1: Float) {
@@ -399,16 +440,19 @@ class PageCanvasView @JvmOverloads constructor(
             invalidate()
             return
         }
-        val left = dirtyRect.left.toInt().coerceIn(0, width)
-        val top = dirtyRect.top.toInt().coerceIn(0, height)
-        val right = dirtyRect.right.toInt().coerceIn(0, width)
-        val bottom = dirtyRect.bottom.toInt().coerceIn(0, height)
+        val left = (dirtyRect.left - 36f).toInt().coerceIn(0, width)
+        val top = (dirtyRect.top - 36f).toInt().coerceIn(0, height)
+        val right = (dirtyRect.right + 36f).toInt().coerceIn(0, width)
+        val bottom = (dirtyRect.bottom + 36f).toInt().coerceIn(0, height)
         if (right > left && bottom > top) invalidate(left, top, right, bottom) else invalidate()
     }
 
     private fun finishStroke(c: EditorController) {
         val data = activeData
         if (data != null && livePoints.isNotEmpty()) {
+            if (c.tool != Tool.ERASER) {
+                predictedExtension(livePoints, data.pageSize)?.let { livePoints.add(it) }
+            }
             val layerId = c.activeLayerId
                 ?: data.layers.minByOrNull { it.position }?.id
             if (layerId != null) {

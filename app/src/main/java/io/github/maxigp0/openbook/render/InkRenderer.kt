@@ -85,13 +85,14 @@ class InkRenderer(private val pathCache: StrokePathCache? = null) {
         pageSize: PageSize,
         width: Int,
         height: Int,
-        alpha: Int = 255
+        alpha: Int = 255,
+        extension: Point? = null
     ) {
         if (points.isEmpty() || width <= 0 || height <= 0) return
         val multiply = style.blend == Blend.MULTIPLY
         val paint = if (multiply) highlighterPaint else penPaint
         configurePaint(paint, style, pageSize, width, alpha)
-        buildPath(points, null, pageSize, width, height)
+        buildPath(points, null, pageSize, width, height, extension = extension)
         if (points.size == 1) {
             drawDot(canvas, points[0], null, pageSize, width, height, paint)
             return
@@ -164,7 +165,8 @@ class InkRenderer(private val pathCache: StrokePathCache? = null) {
         pageSize: PageSize,
         width: Int,
         height: Int,
-        out: Path = path
+        out: Path = path,
+        extension: Point? = null
     ) {
         out.reset()
         if (points.isEmpty()) return
@@ -194,5 +196,6 @@ class InkRenderer(private val pathCache: StrokePathCache? = null) {
         }
         val last = points.last()
         out.lineTo(px(last), py(last))
+        if (extension != null) out.lineTo(px(extension), py(extension))
     }
 }

@@ -179,7 +179,8 @@ class PageRenderer(
         data: PageRenderData,
         points: List<io.github.maxigp0.openbook.domain.model.Point>,
         style: StrokeStyle,
-        dest: RectF
+        dest: RectF,
+        extension: io.github.maxigp0.openbook.domain.model.Point? = null
     ) {
         if (points.isEmpty()) return
         val save = canvas.save()
@@ -190,7 +191,8 @@ class PageRenderer(
             style,
             data.pageSize,
             dest.width().toInt().coerceAtLeast(1),
-            dest.height().toInt().coerceAtLeast(1)
+            dest.height().toInt().coerceAtLeast(1),
+            extension = extension
         )
         canvas.restoreToCount(save)
     }

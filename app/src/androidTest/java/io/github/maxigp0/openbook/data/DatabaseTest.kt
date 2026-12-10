@@ -203,7 +203,10 @@ class DatabaseTest {
 
     @Test
     fun settingsAndCalibrationPersist() = runBlocking {
-        val settings = SettingsRepository(SettingsDao(testDb.helper.writableDatabase))
+        val settings = SettingsRepository(
+            SettingsDao(testDb.helper.writableDatabase),
+            ApplicationProvider.getApplicationContext()
+        )
         assertEquals(false, settings.load().handednessLeft)
         settings.setHandednessLeft(true)
         settings.setTheme(ThemeMode.DARK)

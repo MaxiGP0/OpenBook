@@ -68,7 +68,7 @@ class AppContainer(
     val notebookPort = SqliteNotebookPort(database)
     val notebookService = NotebookService(notebookPort, commandExecutor, SystemClockPort)
     val settingsRepository: SettingsRepository by lazy {
-        SettingsRepository(SettingsDao(database.writableDatabase))
+        SettingsRepository(SettingsDao(database.writableDatabase), context)
     }
     val calibrationRepository = CalibrationRepository(database)
     val calibrationService = CalibrationService(calibrationRepository, SystemClockPort)
