@@ -31,7 +31,13 @@ data class StylusCalibration(
     /** Target screen points, 3×3 row-major, encoded as x,y pairs. */
     val gridTarget: List<Float> = emptyList(),
     /** Android Configuration orientation used when calibrated (1=portrait, 2=landscape). */
-    val orientation: Int = 1
+    val orientation: Int = 1,
+    /**
+     * Coordinate space of [gridRaw] and the polynomial terms. 0 is the legacy
+     * screen space; 1 is the app content space after the display shell rotates
+     * the UI 90 degrees.
+     */
+    val coordinateSpace: Int = 0
 ) {
     fun map(point: Point): Point {
         mapGrid(point)?.let { return it }
@@ -145,6 +151,7 @@ data class StylusCalibration(
     )
 
     companion object {
+        const val CONTENT_SPACE = 1
         val IDENTITY = StylusCalibration()
     }
 }

@@ -161,18 +161,17 @@ private fun AttachInputGate(palmFilterEnabled: Boolean) {
         gate.attach(
             activity = activity,
             chromeBounds = {
-                val width = activity.window.decorView.width.toFloat()
-                io.github.maxigp0.openbook.domain.model.Rect(0f, 0f, width, with(density) { 176.dp.toPx() })
+                // The UI is rotated -90° inside the landscape window, so the
+                // editor chrome (content top) is the left strip on screen.
+                val chrome = with(density) { 176.dp.toPx() }
+                val height = activity.window.decorView.height.toFloat()
+                io.github.maxigp0.openbook.domain.model.Rect(0f, 0f, chrome, height)
             },
             canvasBounds = {
+                val chrome = with(density) { 176.dp.toPx() }
                 val width = activity.window.decorView.width.toFloat()
                 val height = activity.window.decorView.height.toFloat()
-                io.github.maxigp0.openbook.domain.model.Rect(
-                    0f,
-                    with(density) { 176.dp.toPx() },
-                    width,
-                    height.coerceAtLeast(with(density) { 177.dp.toPx() })
-                )
+                io.github.maxigp0.openbook.domain.model.Rect(chrome, 0f, width, height)
             }
         )
         onDispose { gate.detach(activity) }

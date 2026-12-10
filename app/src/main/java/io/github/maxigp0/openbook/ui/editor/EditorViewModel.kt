@@ -117,7 +117,9 @@ class EditorViewModel(private val container: AppContainer) {
                 loading = false,
                 activePageIndex = 0,
                 stylusCalibration = settings?.stylusCalibration?.takeIf {
-                    it.orientation == container.context.resources.configuration.orientation
+                    it.coordinateSpace ==
+                        io.github.maxigp0.openbook.domain.model.StylusCalibration.CONTENT_SPACE &&
+                        it.orientation == container.context.resources.configuration.orientation
                 },
                 palmFilterEnabled = settings?.palmFilterEnabled ?: true
             )

@@ -17,6 +17,7 @@ import io.github.maxigp0.openbook.domain.model.Point
 import io.github.maxigp0.openbook.domain.model.StrokeStyle
 import io.github.maxigp0.openbook.domain.model.Tool
 import io.github.maxigp0.openbook.domain.policy.PalmPolicy
+import io.github.maxigp0.openbook.offsetInRotatedContent
 import io.github.maxigp0.openbook.render.input.PalmArbiter
 import io.github.maxigp0.openbook.render.input.RoutingDecision
 import io.github.maxigp0.openbook.render.input.Surface
@@ -63,7 +64,7 @@ class PageCanvasView @JvmOverloads constructor(
 
     private val pageRect = RectF()
     private val dirtyRect = RectF()
-    private val screenLocation = IntArray(2)
+    private val contentOffset = android.graphics.PointF()
     private val visibleIndices = IntArray(3)
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val borderPaint = Paint().apply {
@@ -593,11 +594,11 @@ class PageCanvasView @JvmOverloads constructor(
 
     private fun calibratedPoint(localX: Float, localY: Float): Point {
         val calibration = controller?.stylusCalibration ?: return Point(localX, localY)
-        getLocationOnScreen(screenLocation)
+        val offset = offsetInRotatedContent(contentOffset)
         val mapped = calibration.map(
-            Point(localX + screenLocation[0], localY + screenLocation[1])
+            Point(localX + offset.x, localY + offset.y)
         )
-        return Point(mapped.x - screenLocation[0], mapped.y - screenLocation[1])
+        return Point(mapped.x - offset.x, mapped.y - offset.y)
     }
 
     private fun centroidX(event: MotionEvent): Float {

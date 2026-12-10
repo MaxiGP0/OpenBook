@@ -55,7 +55,8 @@ fun StylusCalibrationScreen(
             runCatching { container.settingsRepository.load().stylusCalibration }.getOrNull()
         }
         current = loaded?.takeIf {
-            it.orientation == context.resources.configuration.orientation
+            it.coordinateSpace == StylusCalibration.CONTENT_SPACE &&
+                it.orientation == context.resources.configuration.orientation
         }
     }
 
@@ -139,7 +140,8 @@ fun StylusCalibrationScreen(
                     val result = fit ?: return@Button
                     scope.launch {
                         val calibrated = result.calibration.copy(
-                            orientation = context.resources.configuration.orientation
+                            orientation = context.resources.configuration.orientation,
+                            coordinateSpace = StylusCalibration.CONTENT_SPACE
                         )
                         val saved = withContext(Dispatchers.IO) {
                             runCatching {

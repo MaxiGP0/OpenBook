@@ -3,9 +3,10 @@ package io.github.maxigp0.openbook
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -22,9 +23,19 @@ class MainActivity : ComponentActivity() {
         }
         hideSystemBars()
         val container = (application as OpenBookApplication).container
-        setContent {
-            OpenBookApp(container)
+        val composeView = ComposeView(this).apply {
+            setContent { OpenBookApp(container) }
         }
+        val content = RotatedContentLayout(this).apply {
+            addView(
+                composeView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        setContentView(content)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
