@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import io.github.maxigp0.openbook.domain.model.Tool
 import io.github.maxigp0.openbook.export.ShareFileProvider
 import io.github.maxigp0.openbook.render.PageCanvasView
 import io.github.maxigp0.openbook.render.input.RootInputGate
+import io.github.maxigp0.openbook.ui.components.AppAlertDialog
 import io.github.maxigp0.openbook.ui.components.showToast
 
 @Composable
@@ -122,7 +122,7 @@ fun EditorScreen(
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             }
             state.exportPath?.let { path ->
-                AlertDialog(
+                AppAlertDialog(
                     onDismissRequest = viewModel::clearExport,
                     title = { Text(stringResource(R.string.editor_export_ready)) },
                     text = { Text(state.exportMessage ?: stringResource(R.string.editor_export_ready)) },

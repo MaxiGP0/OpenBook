@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -24,6 +24,7 @@ import io.github.maxigp0.openbook.R
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import io.github.maxigp0.openbook.export.ShareFileProvider
+import io.github.maxigp0.openbook.ui.components.AppAlertDialog
 import io.github.maxigp0.openbook.ui.editor.ShareLauncher
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,6 +36,7 @@ fun DiagnosticsScreen(
     onDismissBundle: () -> Unit
 ) {
     val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -113,7 +115,7 @@ fun DiagnosticsScreen(
         }
     }
     state.bundlePath?.let { path ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = onDismissBundle,
             title = { Text(stringResource(R.string.diagnostics_bundle_title)) },
             text = { Text(path) },
@@ -135,5 +137,6 @@ fun DiagnosticsScreen(
                 TextButton(onClick = onDismissBundle) { Text(stringResource(R.string.action_close)) }
             }
         )
+    }
     }
 }

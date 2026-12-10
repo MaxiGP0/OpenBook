@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -34,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.maxigp0.openbook.R
 import io.github.maxigp0.openbook.domain.model.Folder
 import io.github.maxigp0.openbook.domain.model.Notebook
+import io.github.maxigp0.openbook.ui.components.AppAlertDialog
 import io.github.maxigp0.openbook.ui.components.ColorSwatch
 import io.github.maxigp0.openbook.ui.components.NotebookPalette
 
@@ -201,7 +201,7 @@ fun CreateFolderDialog(onCreate: (String, Int) -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun RenameDialog(initial: String, title: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -241,7 +241,7 @@ private fun NameColorDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableStateOf(NotebookPalette.first()) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

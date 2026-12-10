@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import io.github.maxigp0.openbook.export.ShareFileProvider
 import io.github.maxigp0.openbook.ui.editor.ShareLauncher
+import io.github.maxigp0.openbook.ui.components.AppAlertDialog
 import io.github.maxigp0.openbook.ui.components.showToast
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,6 +67,7 @@ fun SettingsScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(onRestore) }
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -234,7 +236,7 @@ fun SettingsScreen(
 
     state.pendingRestore?.let { preparation ->
         val manifest = preparation.verification.manifest
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = onCancelRestore,
             title = { Text(stringResource(R.string.settings_restore_title)) },
             text = {
@@ -257,6 +259,7 @@ fun SettingsScreen(
                 TextButton(onClick = onCancelRestore) { Text(stringResource(R.string.action_cancel)) }
             }
         )
+    }
     }
 }
 

@@ -1,6 +1,7 @@
 package io.github.maxigp0.openbook.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ fun LibraryScreen(
     var deleteNotebook by remember { mutableStateOf<Notebook?>(null) }
     var deleteFolder by remember { mutableStateOf<Folder?>(null) }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -200,5 +202,6 @@ fun LibraryScreen(
             onConfirm = { onDeleteFolder(folder) },
             onDismiss = { deleteFolder = null }
         )
+    }
     }
 }

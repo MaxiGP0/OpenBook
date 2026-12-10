@@ -2,7 +2,6 @@ package io.github.maxigp0.openbook.ui.editor
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.maxigp0.openbook.R
+import io.github.maxigp0.openbook.ui.components.AppAlertDialog
 
 @Composable
 fun TextEditorOverlay(
@@ -22,7 +22,7 @@ fun TextEditorOverlay(
     onDismiss: () -> Unit
 ) {
     var text by remember { mutableStateOf(initialText) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.editor_text_title)) },
         text = {
