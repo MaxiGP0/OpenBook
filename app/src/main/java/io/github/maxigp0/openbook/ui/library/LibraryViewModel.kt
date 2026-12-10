@@ -73,8 +73,7 @@ class LibraryViewModel(private val container: AppContainer) {
             container.notebookService.createNotebook(
                 folderId = folderId,
                 title = title,
-                color = color,
-                pageSize = io.github.maxigp0.openbook.domain.model.PageSize.A4_LANDSCAPE
+                color = color
             )
                 .onFailure { t -> mutableState.update { it.copy(error = t.message) } }
             mutableState.update { it.copy(busy = false) }
